@@ -9,8 +9,10 @@ import io.github.libxposed.api.XposedModuleInterface;
 
 /**
  * Modern Xposed API 102 入口（META-INF/xposed/java_init.list 登记）。
- * 取代 legacy 的 assets/xposed_init + IXposedHookLoadPackage，管理器不再标 legacy / 废弃警告。
- * v2.1：八层拦截，新增应用内层与数据层；配置支持本地 Provider 兜底。
+ * v2.2：
+ *  - 去掉 v2.1 的「进程名必须等于包名」过滤（很多 App 用自定义/私有进程名，是"没效果"主因）
+ *  - 按应用档位降级：加固/支付/系统类 off，大厂 App 强制 safe，其余跟随全局安全模式
+ *  - 每次注入打印一行自检汇总（applied / guarded / profile），便于定位"没效果"
  */
 public class ModernEntry extends XposedModule {
 
@@ -36,16 +38,24 @@ public class ModernEntry extends XposedModule {
     public void onPackageReady(XposedModuleInterface.PackageReadyParam param) {
         final String pkg = param.getPackageName();
         if (pkg == null || NEVER.contains(pkg) || Cfg.PKG.equals(pkg)) return;
-        if (process != null && !process.equals(pkg) && !process.startsWith(pkg + ":")) return;
+        Cfg.setProfile(pkg);
+        if (Cfg.profileOff()) {
+            AdLog.i("skip pkg=" + pkg + " (profile=off: 系统/支付/风控类不注入)");
+            return;
+        }
         if (!Cfg.enabledFor(pkg)) {
             AdLog.d("skip pkg=" + pkg + " by " + Cfg.mode());
             return;
         }
         final ClassLoader cl = param.getClassLoader();
         if (cl == null) return;
-        AdLog.i("install begin pkg=" + pkg + " proc=" + process + " mode=" + Cfg.mode());
+        final String profile = Cfg.profileOf(pkg);
+        AdLog.i("install begin pkg=" + pkg + " proc=" + process + " profile=" + profile +
+                " safe=" + Cfg.safeMode() + " mode=" + Cfg.mode());
         final HookKit k = new HookKit(this);
-        // 配置兜底通道独立于任何层开关：Application 就绪后从模块 Provider 拉本地暂存配置
+
+        // 配置兜底通道独立于任何层开关：Application 就绪后从模块 Provider 拉本地暂存配置。
+        // 用进程/包级一次性标记，避免多进程 App 每个进程都做跨进程 call。
         Class<?> appClass = HookKit.find("android.app.Application", cl);
         if (appClass != null) k.hookAll(appClass, "onCreate", chain -> {
             Object r = chain.proceed();
@@ -55,20 +65,25 @@ public class ModernEntry extends XposedModule {
             } catch (Throwable ignored) {}
             return r;
         });
+
+        // 低风险六层：类型安全拦截，任何 App 都可装
         layer("sdk", () -> SdkBlocker.install(k, cl, pkg));
         layer("view", () -> ViewBlocker.install(k, cl));
         layer("net", () -> NetBlocker.install(k, cl));
         layer("splash", () -> SplashHelper.install(k, cl));
         layer("shake", () -> ShakeBlocker.install(k, cl));
         layer("dialog", () -> DialogBlocker.install(k, cl));
+        // 高风险层内部会按 safeMode 自行降级
         layer("data", () -> FeedBlocker.install(k, cl));
         layer("inapp", () -> InAppBlocker.install(k, cl));
-        AdLog.i("install done pkg=" + pkg + " hooks=" + k.hooks() + " rules=" + Matcher.stats());
+
+        AdLog.i("install done pkg=" + pkg + " hooks=" + k.hooks() + " guarded=" + k.guards() +
+                " rules=" + Rules.VERSION + " " + Matcher.stats());
     }
 
     private interface Layer { int run(); }
 
-    /** 每层独立失败隔离：某一层挂了，其余七层照常工作。 */
+    /** 每层独立失败隔离：某一层挂了，其余层照常工作。 */
     private void layer(String name, Layer l) {
         try { AdLog.d("layer " + name + " -> " + l.run() + " hooks"); }
         catch (Throwable t) { AdLog.e("layer " + name + " failed (isolated)", t); }

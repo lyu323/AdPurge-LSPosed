@@ -1,7 +1,7 @@
 {
-  "format": 3,
-  "version": "2.1.0",
-  "note": "v2.1.0：规则单一事实来源；gen_rules.py 生成 Rules.java，build_v2.py 生成 scope.list；修复 service 连接 + 应用内广告拦截增强",
+  "format": 4,
+  "version": "2.2.0",
+  "note": "v2.2.0：类型安全 Hook（SafeHooker）+ 按应用降级 + 开屏倒计时/按钮 id/扭一摇 + 判定缓存；规则单一事实来源",
   "sdk": [
     [
       "AdMob / Google Mobile Ads",
@@ -1098,6 +1098,129 @@
       "noop",
       "init",
       "integrationChecking"
+    ],
+    [
+      "优量汇 开屏",
+      "com.qq.e.ads.splash.SplashAD",
+      "noop",
+      "fetchAd",
+      "showAd"
+    ],
+    [
+      "GDT 激励",
+      "com.qq.e.ads.rewardvideo2.ExpressRewardVideoAD",
+      "noop",
+      "loadAD",
+      "showAD"
+    ],
+    [
+      "快手 开屏",
+      "com.kwad.sdk.api.KsSplashScreenAd",
+      "noop",
+      "loadSplashScreenAd"
+    ],
+    [
+      "Mintegral 插屏",
+      "com.mbridge.msdk.out.MBInterstitialHandler",
+      "noop",
+      "load",
+      "show"
+    ],
+    [
+      "Mintegral 开屏",
+      "com.mbridge.msdk.out.MBSplashHandler",
+      "noop",
+      "load",
+      "show"
+    ],
+    [
+      "Unity 激励",
+      "com.unity3d.ads.UnityAds",
+      "noop",
+      "load",
+      "show"
+    ],
+    [
+      "Tapjoy 插屏",
+      "com.tapjoy.TJPlacement",
+      "noop",
+      "requestContent",
+      "showContent"
+    ],
+    [
+      "ADSuyi 初始化",
+      "com.adsuyi.sdk.ADSuyiSDK",
+      "noop",
+      "init"
+    ],
+    [
+      "趣盟 初始化",
+      "com.qumeng.advlib.QmAdManager",
+      "noop",
+      "init"
+    ],
+    [
+      "美数 初始化",
+      "com.meishu.sdk.MeiShuAdManager",
+      "noop",
+      "init"
+    ],
+    [
+      "章鱼 初始化",
+      "com.zhangyu.ad.AdLoader",
+      "noop",
+      "init"
+    ],
+    [
+      "倍孜 插屏",
+      "com.beizi.ad.InterstitialAd",
+      "noop",
+      "loadAd",
+      "showAd"
+    ],
+    [
+      "Bigo 插屏",
+      "sg.bigo.ads.api.InterstitialAd",
+      "noop",
+      "load",
+      "show"
+    ],
+    [
+      "Vungle 初始化",
+      "com.vungle.warren.Vungle",
+      "noop",
+      "init"
+    ],
+    [
+      "IronSource 初始化",
+      "com.ironsource.mediationsdk.IronSource",
+      "noop",
+      "init"
+    ],
+    [
+      "AppLovin 开屏",
+      "com.applovin.adview.AppLovinAppOpenAd",
+      "noop",
+      "loadAd",
+      "showAd"
+    ],
+    [
+      "Tanx 广告位",
+      "com.alimm.tanx.sdk.TanxSdk",
+      "noop",
+      "init"
+    ],
+    [
+      "阿里百川广告",
+      "com.alibaba.baichuan.ad.AdcAd",
+      "noop",
+      "loadAd"
+    ],
+    [
+      "新舞排斤广告",
+      "com.xinwu.ad.AdManager",
+      "noop",
+      "loadAd"
     ]
   ],
   "sdk_prefixes": [
@@ -1266,7 +1389,14 @@
     "AdSlideView",
     "AdLandingPageView",
     "AdEndCardView",
-    "AdSkipTextView"
+    "AdSkipTextView",
+    "AdCountdownView",
+    "AdRotateView",
+    "AdGestureView",
+    "AdInteractView",
+    "Stub_Standard_Portrait_Activity",
+    "GDTNativeExpressAdView",
+    "BaiduSplashView"
   ],
   "view_whitelist": [
     "Adapter",
@@ -1339,7 +1469,15 @@
     "ad_badge",
     "ad_icon",
     "ad_shake",
-    "ad_twist"
+    "ad_twist",
+    "tt_splash_skip_btn",
+    "skip_btn",
+    "btn_skip",
+    "tv_skip",
+    "splash_countdown",
+    "ad_float_window",
+    "ad_pendant_container",
+    "ad_end_card"
   ],
   "ad_domains": [
     "api-access.pangolin-sdk-toutiao.com",
@@ -1639,7 +1777,79 @@
     "ad.goads2023.com",
     "ad.yfanads.com",
     "ad.heytapmobi.com",
-    "ad.cmcm.com"
+    "ad.cmcm.com",
+    "ad.luna.music",
+    "ad.qishui.com",
+    "ad.soda.music",
+    "ad.xiaohongshu.cn",
+    "ad.kuaishou.cn",
+    "ads.kuaishou.cn",
+    "ad.douyin.cn",
+    "ad.toutiao.cn",
+    "ad.bytedance.net",
+    "ad.zeus.com",
+    "ad.mimo.com",
+    "ad.heytap.com",
+    "ad.coloros.com",
+    "ad.oppo.com.cn",
+    "ad.vivo.com",
+    "ad.hihonor.cn",
+    "ad.honor.com",
+    "ad.meizu.com",
+    "ad.samsung.com",
+    "ad.lenovo.com",
+    "ad.zte.com.cn",
+    "ad.oneplus.com",
+    "ad.realme.com",
+    "ad.gionee.com",
+    "ad.taptap.cn",
+    "ad.coolapk.cn",
+    "ad.zhihu.cn",
+    "ad.bilibili.cn",
+    "ad.iqiyi.cn",
+    "ad.youku.cn",
+    "ad.mgtv.cn",
+    "ad.sohu.cn",
+    "ad.netease.cn",
+    "ad.163.cn",
+    "ad.jd.cn",
+    "ad.taobao.cn",
+    "ad.tmall.cn",
+    "ad.pinduoduo.cn",
+    "ad.meituan.cn",
+    "ad.dianping.cn",
+    "ad.ctrip.cn",
+    "ad.qunar.cn",
+    "ad.ele.me",
+    "ad.kugou.com",
+    "ad.kuwo.cn",
+    "ad.qianqian.com",
+    "ad.migu.cn",
+    "ad.ximalaya.cn",
+    "ad.douban.cn",
+    "ad.smzdm.cn",
+    "ad.hupu.cn",
+    "ad.autohome.cn",
+    "ad.yiche.cn",
+    "ad.wuba.cn",
+    "ad.lianjia.cn",
+    "ad.anjuke.cn",
+    "ad.moji.cn",
+    "ad.weather.cn",
+    "ad.wps.cn",
+    "ad.youdao.cn",
+    "ad.quark.cn",
+    "ad.uc.cn",
+    "ad.sogou.cn",
+    "ad.iflytek.cn",
+    "ad.baidu.cn",
+    "ad.amap.cn",
+    "ad.autonavi.cn",
+    "ad.didiglobal.com",
+    "ad.uber.cn",
+    "ad.grab.cn",
+    "ad.booking.cn",
+    "ad.airbnb.cn"
   ],
   "ad_domain_keywords": [
     "pangolin-sdk-toutiao",
@@ -1749,7 +1959,22 @@
     "Skip Ad 3",
     "Skip Ad 5",
     "跳过广告 |",
-    "关闭广告 >"
+    "关闭广告 >",
+    "跳过 1",
+    "跳过 2",
+    "跳过 3",
+    "跳过 4",
+    "跳过 5",
+    "跳过 6",
+    "跳过 7",
+    "跳过 8",
+    "跳过 9",
+    "跳过 10",
+    "跳过5",
+    "跳过3",
+    "跳过 |",
+    "跳过>",
+    "跳过 秒"
   ],
   "ad_activities": [
     "TTSplashActivity",
@@ -1788,7 +2013,19 @@
     "AdWebViewActivity",
     "MaxAdActivity",
     "ATAdActivity",
-    "AppLovinAdActivity"
+    "AppLovinAdActivity",
+    "Stub_Standard_Portrait_Activity",
+    "Stub_Standard_Landscape_Activity",
+    "Stub_Reward_Video_Activity",
+    "Stub_Interstitial_Activity",
+    "com.luna.biz.ad.AdActivity",
+    "AdSplashSkipActivity",
+    "AdTwistActivity",
+    "AdShakeActivity",
+    "GDTSplashActivity",
+    "KSSplashAdActivity",
+    "AdInteractActivity",
+    "AdFullScreenActivity"
   ],
   "marketing_words": [
     "限时",
@@ -1886,7 +2123,19 @@
     "ad_material",
     "adMaterial",
     "ad_extra",
-    "adExtra"
+    "adExtra",
+    "is_splash_ad",
+    "is_splash",
+    "splash_ad",
+    "splashAd",
+    "ad_tip",
+    "adTip",
+    "advertisement",
+    "advert_id",
+    "adMark",
+    "ad_mark",
+    "is_commercial",
+    "commercial_tag"
   ],
   "sdk_ready_methods": [
     "isReady",
@@ -1905,7 +2154,16 @@
     "isAdValid",
     "isShow",
     "isPrepared",
-    "checkAdReady"
+    "checkAdReady",
+    "isSplashAdReady",
+    "isRewardAdReady",
+    "isExpressAdReady",
+    "isNativeAdReady",
+    "isBannerAdReady",
+    "isAdLoaded",
+    "isAdShowing",
+    "isCached",
+    "isReadyToShow"
   ],
   "scope_packages": [
     "com.tencent.mm",
@@ -2241,7 +2499,79 @@
     "com.ea.android",
     "com.chrome.beta",
     "com.chrome.canary",
-    "com.chrome.dev"
+    "com.chrome.dev",
+    "com.luna.music",
+    "com.luna.music.lite",
+    "com.phoenix.read",
+    "com.dragon.read",
+    "com.dragon.read.lite",
+    "com.ss.android.ugc.aweme.hot",
+    "com.ss.android.ugc.aweme.mobile",
+    "com.ss.android.article.news.pro",
+    "com.kuaishou.ugc.live",
+    "com.kuaishou.kwai",
+    "com.tencent.weworklocal",
+    "com.tencent.qqlive.pad",
+    "com.tencent.qqmusiclite",
+    "com.tencent.news.lite",
+    "com.tencent.mtt.lite",
+    "com.vivo.weather.lite",
+    "com.huawei.weather",
+    "org.mozilla.fennec",
+    "com.sogou.browser",
+    "com.opera.browser",
+    "com.opera.mini.android",
+    "com.microsoft.emmx",
+    "com.ijinshan.browser_fast",
+    "com.yandex.browser",
+    "com.vivaldi.browser",
+    "com.kugou.android.lite",
+    "com.kuwo.kwmusic.lite",
+    "com.qianqian.music.lite",
+    "com.migu.music.lite",
+    "com.ximalaya.ting.android.car",
+    "com.qqmusic.car",
+    "com.mgtv.tv.lite",
+    "com.pptv.tvsports.lite",
+    "com.baidu.tieba.mini",
+    "com.baidu.wenku.lite",
+    "com.baidu.input.lite",
+    "com.douban.frodo.lite",
+    "com.smzdm.client.android.lite",
+    "com.hupu.games.lite",
+    "com.coolapk.market.lite",
+    "com.suning.mobile.ebuy.lite",
+    "com.tmall.wireless.lite",
+    "com.xunmeng.pinduoduo.lite",
+    "com.ctrip.android.view.lite",
+    "com.qunar.aphone.lite",
+    "com.mafengwo.aphone",
+    "com.didi.psnger.lite",
+    "com.didi.lite",
+    "com.baidu.navi.lite",
+    "com.autonavi.minimap.lite",
+    "com.youdao.dict.lite",
+    "com.netease.onmyoji.lite",
+    "com.facebook.lite",
+    "com.wuba.lite",
+    "com.lianjia.link.lite",
+    "com.anjuke.android.app.lite",
+    "com.autohome.mainLib.lite",
+    "com.yiche.autoeasy.lite",
+    "com.xcar.activity.lite",
+    "com.android.camera2",
+    "com.android.gallery3d",
+    "com.autonavi.amapauto",
+    "com.autonavi.android.navigation",
+    "com.eg.android.AlipayGphoneRC",
+    "com.gome.eshop.android",
+    "com.dianping.v1.lite",
+    "com.tuniu.android",
+    "com.didiglobal.passenger",
+    "com.longzhu.android",
+    "com.zhanqi.tv",
+    "com.zol.android.client",
+    "com.pconline.com.cn"
   ],
   "privacy_keys": [
     "personalized_ad",
@@ -2354,11 +2684,343 @@
     ],
     "com.kugou.android": [
       "com.kugou.android.ad.AdSplashView",
-      "com.kugou.android.ad.NativeAdView"
+      "com.kugou.android.ad.NativeAdView",
+      "com.kugou.android.ad.AdBannerView"
     ],
     "com.douban.frodo": [
       "com.douban.frodo.ad.FeedAdView",
       "com.douban.frodo.ad.NativeAdCard"
+    ],
+    "com.luna.music": [
+      "com.luna.biz.ad.AdActivity",
+      "com.luna.biz.ad.SplashAdView",
+      "com.bytedance.sdk.openadsdk.stub.activity.Stub_Standard_Portrait_Activity"
+    ],
+    "com.tencent.qqmusic": [
+      "com.tencent.qqmusic.ad.SplashAdView",
+      "com.tencent.qqmusic.ad.NativeAdCard"
+    ],
+    "com.kuwo.kwmusic": [
+      "com.kuwo.kwmusic.ad.AdBannerView",
+      "com.kuwo.kwmusic.ad.SplashAdView"
+    ],
+    "com.tencent.mobileqq": [
+      "com.tencent.mobileqq.ad.AdSplashView",
+      "com.tencent.mobileqq.ad.NativeAdView"
+    ],
+    "com.sina.weibo": [
+      "com.sina.weibo.ad.FeedAdView",
+      "com.sina.weibo.ad.SplashAdView"
+    ],
+    "com.baidu.tieba": [
+      "com.baidu.tieba.ad.FeedAdView",
+      "com.baidu.tieba.ad.NativeAdCard"
+    ],
+    "com.jd.jrapp": [
+      "com.jd.jrapp.ad.NativeAdView",
+      "com.jd.jrapp.ad.SplashAdView"
+    ],
+    "com.taobao.litetao": [
+      "com.taobao.litetao.ad.NativeAdView"
+    ],
+    "com.qunar.aphone": [
+      "com.qunar.aphone.ad.NativeAdView",
+      "com.qunar.aphone.ad.SplashAdView"
+    ],
+    "com.autonavi.minimap": [
+      "com.autonavi.minimap.ad.NativeAdView",
+      "com.autonavi.minimap.ad.SplashAdView"
+    ],
+    "com.quark.browser": [
+      "com.quark.browser.ad.NativeAdView"
+    ],
+    "com.UCMobile": [
+      "com.UCMobile.ad.NativeAdView",
+      "com.UCMobile.ad.FeedAdView"
+    ],
+    "com.mt.mtxx.mtxx": [
+      "com.meitu.ad.NativeAdView",
+      "com.meitu.ad.SplashAdView"
+    ],
+    "com.mobi.shtp.comic": [
+      "com.mobi.shtp.comic.ad.NativeAdView"
+    ],
+    "com.qidian.QDReader": [
+      "com.qidian.QDReader.ad.NativeAdView",
+      "com.qidian.QDReader.ad.SplashAdView"
+    ],
+    "com.coolapk.market": [
+      "com.coolapk.market.ad.FeedAdView",
+      "com.coolapk.market.ad.NativeAdCard"
+    ],
+    "com.taptap": [
+      "com.taptap.ad.NativeAdView"
+    ],
+    "com.douyu.tv": [
+      "com.douyu.tv.ad.NativeAdView"
+    ],
+    "com.huya.od": [
+      "com.huya.od.ad.NativeAdView"
+    ],
+    "com.phoenix.read": [
+      "com.phoenix.read.ad.NativeAdView",
+      "com.phoenix.read.ad.SplashAdView"
+    ],
+    "com.dragon.read": [
+      "com.dragon.read.ad.NativeAdView",
+      "com.dragon.read.ad.SplashAdView"
+    ],
+    "com.kuaishou.nebula": [
+      "com.kuaishou.nebula.ad.FeedAdView",
+      "com.kuaishou.nebula.ad.SplashAdView"
+    ],
+    "com.ss.android.article.news.lite": [
+      "com.ss.android.article.news.ad.NativeAdView"
+    ],
+    "com.ximalaya.ting.android": [
+      "com.ximalaya.ting.android.ad.SplashAdView",
+      "com.ximalaya.ting.android.ad.NativeAdView"
+    ],
+    "com.eg.android.AlipayGphone": [
+      "com.alipay.ad.NativeAdView"
+    ],
+    "com.youdao.dict": [
+      "com.youdao.dict.ad.NativeAdView"
+    ],
+    "cn.wps.moffice_eng": [
+      "cn.wps.moffice.ad.NativeAdView",
+      "cn.wps.moffice.ad.SplashAdView"
+    ],
+    "com.sohu.inputmethod.sogou": [
+      "com.sohu.inputmethod.sogou.ad.NativeAdView"
     ]
+  },
+  "splash_ids": [
+    "tt_splash_skip_btn",
+    "splash_skip",
+    "splash_skip_btn",
+    "ad_skip",
+    "ad_skip_btn",
+    "skip_btn",
+    "btn_skip",
+    "tv_skip",
+    "iv_skip",
+    "skip_ad",
+    "skipad",
+    "skip_view",
+    "ad_time_skip",
+    "splash_ad_skip",
+    "tt_splash_skip",
+    "ad_splash_skip",
+    "skip_text",
+    "tv_splash_skip",
+    "ads_skip",
+    "ad_close",
+    "close_ad",
+    "iv_close_ad",
+    "splash_close",
+    "btn_close_ad",
+    "gdt_splash_skip",
+    "pag_splash_skip",
+    "ks_splash_skip",
+    "baidu_splash_skip",
+    "splash_countdown",
+    "ad_countdown",
+    "tv_count_down",
+    "skip_count_down"
+  ],
+  "twist_texts": [
+    "扭一扭",
+    "摇一摇",
+    "扭动手机",
+    "摇动手机",
+    "转动手机",
+    "点击查看更多",
+    "点击查看详情",
+    "上滑查看更多",
+    "滑动查看更多",
+    "向左滑动",
+    "向右滑动",
+    "扭一扭或点击",
+    "摇一摇或点击",
+    "摇动或点击",
+    "前往查看",
+    "立即查看",
+    "点击跳转",
+    "晃动手机",
+    "倾斜手机",
+    "点击领取",
+    "点击打开",
+    "查看详情",
+    "去看看",
+    "了解更多"
+  ],
+  "stack_ad_hints": [
+    ".ad.",
+    "adsdk",
+    "ad_sdk",
+    ".ads.",
+    "adsplash",
+    "splashad",
+    "adactivity",
+    "adcontainer",
+    "adview",
+    "openadsdk",
+    "pangolin",
+    "bytedance.sdk",
+    "qq.e.ads",
+    "baidu.mobads",
+    "ksad",
+    "admob",
+    "applovin",
+    "mbridge",
+    "anythink",
+    "topon",
+    "sigmob",
+    "qumeng",
+    "adsuyi",
+    "twist",
+    "shakead",
+    "sensorad",
+    "adlanding",
+    "adsplashactivity",
+    "rewardad",
+    "interstitialad"
+  ],
+  "privacy_exclusions": [
+    "load",
+    "upload",
+    "download",
+    "adapter",
+    "header",
+    "footer",
+    "shadow",
+    "padding",
+    "read",
+    "thread",
+    "update",
+    "version",
+    "login",
+    "user",
+    "pay",
+    "push",
+    "mode",
+    "dead",
+    "badge",
+    "fade",
+    "grade",
+    "trade",
+    "media",
+    "broadcast",
+    "gradle",
+    "reload",
+    "already",
+    "leader",
+    "session",
+    "cache",
+    "debug",
+    "network",
+    "permission",
+    "account",
+    "token",
+    "device"
+  ],
+  "app_profiles": {
+    "com.eg.android.AlipayGphone": "off",
+    "com.unionpay": "off",
+    "com.cmbchina.ccd.pluto.android": "off",
+    "com.jd.jrapp": "off",
+    "com.jd.jrapp.lite": "off",
+    "com.android.vending": "off",
+    "com.miui.securitycenter": "off",
+    "com.android.systemui": "off",
+    "com.android.settings": "off",
+    "com.android.phone": "off",
+    "com.android.server.telecom": "off",
+    "com.miui.home": "off",
+    "com.bbk.launcher2": "off",
+    "com.oppo.launcher": "off",
+    "com.vivo.launcher": "off",
+    "com.qihoo360.mobilesafe": "off",
+    "com.tencent.qqpimsecure": "off",
+    "com.android.deskclock": "off",
+    "com.android.contacts": "off",
+    "com.android.calendar": "off",
+    "com.android.mms": "off",
+    "com.android.email": "off",
+    "org.lsposed.manager": "off",
+    "de.robv.android.xposed.installer": "off",
+    "com.kugou.android": "safe",
+    "com.kugou.android.lite": "safe",
+    "com.kuwo.kwmusic": "safe",
+    "com.tencent.qqmusic": "safe",
+    "com.netease.cloudmusic": "safe",
+    "com.tencent.mm": "safe",
+    "com.tencent.mobileqq": "safe",
+    "com.tencent.qqlive": "safe",
+    "com.ss.android.ugc.aweme": "safe",
+    "com.ss.android.ugc.aweme.lite": "safe",
+    "com.ss.android.article.news": "safe",
+    "com.smile.gifmaker": "safe",
+    "com.kuaishou.nebula": "safe",
+    "com.kuaishou.nebula.lite": "safe",
+    "tv.danmaku.bili": "safe",
+    "com.zhihu.android": "safe",
+    "com.xingin.xhs": "safe",
+    "com.sina.weibo": "safe",
+    "com.baidu.netdisk": "safe",
+    "com.baidu.tieba": "safe",
+    "com.jingdong.app.mall": "safe",
+    "com.taobao.taobao": "safe",
+    "com.pinduoduo": "safe",
+    "com.sankuai.meituan": "safe",
+    "com.dianping.v1": "safe",
+    "com.qiyi.video": "safe",
+    "com.youku.phone": "safe",
+    "com.mgtv.tv": "safe",
+    "com.autonavi.minimap": "safe",
+    "com.baidu.BaiduMap": "safe",
+    "com.baidu.searchbox": "safe",
+    "cn.wps.moffice_eng": "safe",
+    "com.alibaba.android.rimet": "safe",
+    "com.tencent.wework": "safe",
+    "com.luna.music": "safe",
+    "com.phoenix.read": "safe",
+    "com.dragon.read": "safe",
+    "com.coolapk.market": "safe",
+    "com.taptap": "safe",
+    "com.douban.frodo": "safe",
+    "com.smzdm.client.android": "safe",
+    "com.hupu.games": "safe",
+    "com.ximalaya.ting.android": "safe",
+    "com.mt.mtxx.mtxx": "safe",
+    "com.qunar.aphone": "safe",
+    "com.ctrip.android.view": "safe",
+    "com.quark.browser": "safe",
+    "com.UCMobile": "safe",
+    "com.sohu.inputmethod.sogou": "safe",
+    "com.iflytek.inputmethod": "safe",
+    "com.baidu.input": "safe",
+    "com.moji.MojiWeather": "safe",
+    "com.didi.psnger": "safe",
+    "com.ele.me": "safe",
+    "com.qidian.QDReader": "safe",
+    "com.mobi.shtp.comic": "safe",
+    "com.huya.od": "safe",
+    "com.douyu.tv": "safe",
+    "com.hypergryph.arknights": "safe",
+    "com.mihoyo.genshin": "safe",
+    "com.mihoyo.hkrpg": "safe",
+    "com.netease.onmyoji": "safe",
+    "com.google.android.youtube": "safe",
+    "com.spotify.music": "safe",
+    "com.instagram.android": "safe",
+    "com.twitter.android": "safe",
+    "com.whatsapp": "safe",
+    "com.telegram.messenger": "safe",
+    "com.microsoft.teams": "safe",
+    "com.microsoft.office.outlook": "safe",
+    "com.amazon.mShop.android.shopping": "safe",
+    "com.google.android.chrome": "safe"
   }
 }

@@ -36,9 +36,12 @@ public final class Cfg {
     public static final String K_LANDING = "enable_landing";    // 拦广告落地页跳转（默认关）
     public static final String K_TOAST = "enable_toast";        // 广告 Toast / Snackbar
     public static final String K_AGGRESSIVE = "aggressive";    // 激进模式（默认关）
+    public static final String K_SAFE_MODE = "safe_mode";      // 安全模式（默认开，v2.2）
 
     private static SharedPreferences prefs;
     private static volatile Map<String, Object> fallback;
+    private static volatile boolean profileSafe;
+    private static volatile boolean profileOff;
     private static boolean warned;
 
     private Cfg() {}
@@ -79,6 +82,27 @@ public final class Cfg {
     }
 
     public static boolean aggressive() { return on(K_AGGRESSIVE, false); }
+
+    /** 按应用档位：safe = 只装低风险层；off = 完全不注入（加固/支付/银行类）。 */
+    public static void setProfile(String pkg) {
+        profileSafe = false;
+        profileOff = false;
+        if (pkg == null) return;
+        for (String[] p : Rules.APP_PROFILES) {
+            if (p[0].equals(pkg)) {
+                profileSafe = "safe".equals(p[1]);
+                profileOff = "off".equals(p[1]);
+                return;
+            }
+        }
+    }
+
+    public static boolean safeMode() { return raw(K_SAFE_MODE, true) || profileSafe; }
+    public static boolean profileOff() { return profileOff; }
+    public static String profileOf(String pkg) {
+        for (String[] p : Rules.APP_PROFILES) if (p[0].equals(pkg)) return p[1];
+        return "auto";
+    }
 
     public static String mode() {
         String m = rawString(K_MODE, "auto");

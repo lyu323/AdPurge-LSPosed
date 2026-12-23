@@ -3,7 +3,12 @@ package io.github.lyu323.adpurge;
 import android.view.View;
 import android.view.ViewGroup;
 
-/** ② 名称层：addView / setVisibility 按类名与资源 id 摘除广告 View 并折叠空位。 */
+/**
+ * ② 视图层：广告 View 一律折叠为 GONE。
+ * v2.2 关键修复：不再"跳过 addView"。v2.1 拦截 addView 后宿主继续访问该 view 的
+ * parent / LayoutParams 会 NPE 闪退；现在先让 view 正常进视图树，再立刻设 GONE，
+ * 视觉上等效且不会破坏宿主的引用链。
+ */
 public final class ViewBlocker {
 
     private ViewBlocker() {}
@@ -23,19 +28,19 @@ public final class ViewBlocker {
         if (!Cfg.on(Cfg.K_VIEW, true)) return 0;
         int before = k.hooks();
         k.hookAll(ViewGroup.class, "addView", chain -> {
-            if (!Cfg.on(Cfg.K_VIEW, true)) return chain.proceed();
+            Object r = chain.proceed();
             try {
+                if (!Cfg.on(Cfg.K_VIEW, true)) return r;
                 for (Object a : chain.getArgs()) {
                     if (!(a instanceof View)) continue;
                     View v = (View) a;
-                    if (isAdView(v)) {
+                    if (isAdView(v) && v.getVisibility() != View.GONE) {
                         v.setVisibility(View.GONE);
-                        k.hit("view blocked " + v.getClass().getName());
-                        return null; // 不调用 proceed：广告 View 根本不进视图树
+                        k.hit("view folded " + v.getClass().getName());
                     }
                 }
             } catch (Throwable ignored) {}
-            return chain.proceed();
+            return r;
         });
         k.hookAll(View.class, "setVisibility", chain -> {
             if (!Cfg.on(Cfg.K_VIEW, true)) return chain.proceed();

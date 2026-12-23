@@ -41,8 +41,11 @@ def main():
                        ('marketing_words', 'MARKETING_WORDS'), ('dialog_exclusions', 'DIALOG_EXCLUSIONS'),
                        ('popup_keywords', 'POPUP_KEYWORDS'), ('feed_keywords', 'FEED_KEYWORDS'),
                        ('sdk_ready_methods', 'SDK_READY_METHODS'),
-                       ('privacy_keys', 'PRIVACY_KEYS'), ('landing_keywords', 'LANDING_KEYWORDS'),
+                       ('privacy_keys', 'PRIVACY_KEYS'), ('privacy_exclusions', 'PRIVACY_EXCLUSIONS'),
+                       ('landing_keywords', 'LANDING_KEYWORDS'),
                        ('inapp_view_keywords', 'INAPP_VIEW_KEYWORDS'),
+                       ('splash_ids', 'SPLASH_IDS'), ('twist_texts', 'TWIST_TEXTS'),
+                       ('stack_ad_hints', 'STACK_AD_HINTS'),
                        ('scope_packages', 'SCOPE_PACKAGES')]:
         s.append(arr(jname, d[key]))
     ar = []
@@ -50,10 +53,17 @@ def main():
         ar.append('        {' + ', '.join(jstr(x) for x in [pkg] + classes) + '}')
     s.append('    /** {包名, 该应用私有广告类名...}：在通用 SDK 规则之外按应用精准追加。 */')
     s.append('    public static final String[][] APP_RULES = {\n' + ',\n'.join(ar) + '\n    };\n')
+    pf = []
+    for pkg, mode in d['app_profiles'].items():
+        pf.append('        {' + ', '.join(jstr(x) for x in [pkg, mode]) + '}')
+    s.append('    /** {包名, safe/full/off}：按应用自动降级，解决加固应用打开即闪退。 */')
+    s.append('    public static final String[][] APP_PROFILES = {\n' + ',\n'.join(pf) + '\n    };\n')
     s.append('    public static int sdkCount() { return SDK.length; }')
     s.append('    public static int domainCount() { return AD_DOMAINS.length; }')
     s.append('    public static int scopeCount() { return SCOPE_PACKAGES.length; }')
     s.append('    public static int appRuleCount() { return APP_RULES.length; }')
+    s.append('    public static int profileCount() { return APP_PROFILES.length; }')
+    s.append('    public static int splashIdCount() { return SPLASH_IDS.length; }')
     s.append('    private Rules() {}')
     s.append('}')
     open(OUT, 'w', encoding='utf-8').write('\n'.join(s) + '\n')

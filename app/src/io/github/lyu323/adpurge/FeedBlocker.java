@@ -6,15 +6,16 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * ⑦ 数据层（v2.1 增强，默认开）：**应用内信息流广告**在数据源头被剔除，而不是只靠视图折叠。
- * 覆盖 Gson / fastjson / fastjson2 / Moshi / Jackson / org.json 的解析出口，
- * 对结果是 List 或对象字段里有 List 的，逐项按 ad 标记剔除；Map 里带 ad 标记的项同样处理。
- * 不改变返回类型、不反射改值，字段不可访问就跳过；任何异常原样放行。
+ * ⑦ 数据层（v2.2 优化）：
+ *  - 去掉 v2.1 对 org.json.JSONObject.opt / JSONArray.getJSONObject 的 hook（每次 JSON 读取都触发，
+ *    是"卡顿/发热"的主因），只保留顶层解析出口
+ *  - 反射深度与列表规模收紧；clean 全程 try/catch，异常一律原样放行
+ *  - 只剔除带明确 ad 标记的项，不改宿主对象类型
  */
 public final class FeedBlocker {
 
-    private static final int MAX_LIST = 800;
-    private static final int MAX_DEPTH = 4;
+    private static final int MAX_LIST = 500;
+    private static final int MAX_DEPTH = 2;
 
     private FeedBlocker() {}
 
@@ -28,7 +29,7 @@ public final class FeedBlocker {
                 if (Matcher.isFeedAdObject(item)) {
                     it.remove();
                     n++;
-                    k.hit("data item removed " + (item == null ? "null" : item.getClass().getName()));
+                    k.hit("data item removed");
                 }
             }
         } catch (Throwable ignored) {}
@@ -44,34 +45,36 @@ public final class FeedBlocker {
                 Object v = e.getValue();
                 if (v instanceof List) cleanList((List<?>) v, k, depth + 1);
                 else if (v instanceof Map) cleanMap((Map<?, ?>) v, k, depth + 1);
-                else if (Matcher.isFeedAdObject(e.getKey())) { it.remove(); k.hit("data map ad key removed"); }
             }
         } catch (Throwable ignored) {}
     }
 
     private static Object clean(Object r, HookKit k) {
-        if (r == null || !(Cfg.on(Cfg.K_DATA, true) || Cfg.on(Cfg.K_FEED, true))) return null;
-        if (r instanceof List) { cleanList((List<?>) r, k, 0); return r; }
-        if (r instanceof Map) { cleanMap((Map<?, ?>) r, k, 0); return r; }
-        if (r instanceof String || r instanceof Number || r instanceof Boolean) return r;
-        Class<?> c = r.getClass();
-        int depth = 0;
-        while (c != null && c != Object.class && depth++ < MAX_DEPTH) {
-            for (Field f : c.getDeclaredFields()) {
-                try {
-                    f.setAccessible(true);
-                    Object v = f.get(r);
-                    if (v instanceof List) cleanList((List<?>) v, k, 1);
-                    else if (v instanceof Map) cleanMap((Map<?, ?>) v, k, 1);
-                } catch (Throwable ignored) {}
+        if (r == null || !(Cfg.on(Cfg.K_DATA, true) || Cfg.on(Cfg.K_FEED, true))) return r;
+        try {
+            if (r instanceof List) { cleanList((List<?>) r, k, 0); return r; }
+            if (r instanceof Map) { cleanMap((Map<?, ?>) r, k, 0); return r; }
+            if (r instanceof String || r instanceof Number || r instanceof Boolean) return r;
+            Class<?> c = r.getClass();
+            int depth = 0;
+            while (c != null && c != Object.class && depth++ < MAX_DEPTH) {
+                for (Field f : c.getDeclaredFields()) {
+                    try {
+                        f.setAccessible(true);
+                        Object v = f.get(r);
+                        if (v instanceof List) cleanList((List<?>) v, k, depth);
+                        else if (v instanceof Map) cleanMap((Map<?, ?>) v, k, depth);
+                    } catch (Throwable ignored) {}
+                }
+                c = c.getSuperclass();
             }
-            c = c.getSuperclass();
-        }
+        } catch (Throwable t) { AdLog.d("data clean skipped: " + t); }
         return r;
     }
 
     public static int install(final HookKit k, ClassLoader cl) {
-        if (!Cfg.on(Cfg.K_DATA, true)) return 0;
+        if (!Cfg.on(Cfg.K_DATA, true) && !Cfg.on(Cfg.K_FEED, true)) return 0;
+        if (Cfg.safeMode()) return 0; // 安全模式：数据层反射整体关闭
         int before = k.hooks();
         String[][] targets = {
             {"com.google.gson.Gson", "fromJson"},
@@ -81,21 +84,11 @@ public final class FeedBlocker {
             {"com.alibaba.fastjson2.JSON", "parseArray"},
             {"com.squareup.moshi.JsonAdapter", "fromJson"},
             {"com.fasterxml.jackson.databind.ObjectMapper", "readValue"},
-            {"org.json.JSONObject", "opt"},
         };
         for (String[] t : targets) {
             Class<?> c = HookKit.find(t[0], cl);
             if (c != null) k.hookAll(c, t[1], chain -> clean(chain.proceed(), k));
         }
-        // JSON 数组解析：org.json.JSONArray 构造后剔除
-        Class<?> arr = HookKit.find("org.json.JSONArray", cl);
-        if (arr != null) k.hookAll(arr, "getJSONObject", chain -> {
-            Object r = chain.proceed();
-            try {
-                if (r != null && Matcher.isFeedAdObject(r)) k.hit("data json array ad item seen");
-            } catch (Throwable ignored) {}
-            return r;
-        });
         return k.hooks() - before;
     }
 }

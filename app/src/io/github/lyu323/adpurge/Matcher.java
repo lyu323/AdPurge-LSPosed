@@ -2,14 +2,31 @@ package io.github.lyu323.adpurge;
 
 import java.lang.reflect.Field;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 纯逻辑匹配层：不依赖 Android / Xposed，可在 JVM 上直接跑单测。
- * v2：域名 / 视图类名 / 资源 id / 跳过文案 / 调用栈 / 营销文案 / 信息流字段 七类判据。
+ * v2.2：判定结果缓存（有界，避免每次 hook 调用遍历数百条规则）+ 开屏文案/按钮 id 新判据。
  */
 public final class Matcher {
 
+    private static final int CACHE_MAX = 4096;
+    private static final Map<String, Boolean> CACHE = new ConcurrentHashMap<>();
+
     private Matcher() {}
+
+    private static boolean cached(String key, java.util.function.Predicate<String> fn, String v) {
+        if (v == null) return false;
+        Boolean b = CACHE.get(key);
+        if (b != null) return b;
+        boolean r = fn.test(v);
+        if (CACHE.size() < CACHE_MAX) CACHE.put(key, r);
+        return r;
+    }
+
+    public static void clearCache() { CACHE.clear(); }
+    public static int cacheSize() { return CACHE.size(); }
 
     public static String hostOf(String url) {
         if (url == null) return "";
@@ -38,7 +55,7 @@ public final class Matcher {
         return false;
     }
 
-    public static boolean isAdHost(String host, boolean blockTracking) {
+    private static boolean adHost(String host, boolean blockTracking) {
         if (host.isEmpty() || isWhitelistedHost(host)) return false;
         for (String d : Rules.AD_DOMAINS) if (suffix(host, d)) return true;
         for (String k : Rules.AD_DOMAIN_KEYWORDS) if (host.contains(k)) return true;
@@ -46,11 +63,16 @@ public final class Matcher {
         return false;
     }
 
+    public static boolean isAdHost(String host, boolean blockTracking) {
+        return cached("h" + (blockTracking ? 1 : 0) + host,
+                x -> adHost(x, blockTracking), host);
+    }
+
     public static boolean isAdUrl(String url, boolean blockTracking) {
         return isAdHost(hostOf(url), blockTracking);
     }
 
-    public static boolean isAdViewClass(String className) {
+    private static boolean adViewClass(String className) {
         if (className == null || className.isEmpty()) return false;
         String s = className.toLowerCase(Locale.US);
         for (String w : Rules.VIEW_WHITELIST) if (s.contains(w.toLowerCase(Locale.US))) return false;
@@ -58,7 +80,11 @@ public final class Matcher {
         return false;
     }
 
-    public static boolean isAdIdName(String idName) {
+    public static boolean isAdViewClass(String className) {
+        return cached("v" + className, Matcher::adViewClass, className);
+    }
+
+    private static boolean adIdName(String idName) {
         if (idName == null || idName.isEmpty()) return false;
         String s = idName.toLowerCase(Locale.US);
         for (String k : Rules.ID_KEYWORDS) if (s.contains(k)) return true;
@@ -66,12 +92,51 @@ public final class Matcher {
                 s.endsWith("_ad") || s.endsWith("_ads");
     }
 
+    public static boolean isAdIdName(String idName) {
+        return cached("i" + idName, Matcher::adIdName, idName);
+    }
+
+    /** 开屏"跳过"按钮：字面量 + 数字倒计时 + 英文 Skip。 */
     public static boolean isSkipText(CharSequence t) {
         if (t == null) return false;
         String s = t.toString().trim();
-        if (s.isEmpty() || s.length() > 16) return false;
+        if (s.isEmpty() || s.length() > 20) return false;
         if (isBasicServiceText(s)) return false;
         for (String k : Rules.SKIP_TEXTS) if (s.contains(k.trim()) || k.trim().contains(s)) return true;
+        String l = s.toLowerCase(Locale.US).replace(" ", "");
+        if (l.startsWith("跳过") || l.startsWith("skip") || l.startsWith("关闭广告")) {
+            // 跳过 / 跳过 5 / 跳过广告 5 / Skip Ad 5 / 跳过|5
+            if (l.length() <= 12) {
+                boolean ok = true;
+                for (int i = 0; i < l.length(); i++) {
+                    char c = l.charAt(i);
+                    if (!Character.isDigit(c) && c != '|' && c != '/' && c != '>' &&
+                            c != 's' && c != 'k' && c != 'i' && c != 'p' && c != 'a' && c != 'd' &&
+                            c != '广' && c != '告' && c != '跳' && c != '过' && c != '关' && c != '闭' &&
+                            c != ' ' && c != '.' && c != '秒') { ok = false; break; }
+                }
+                if (ok) return true;
+            }
+        }
+        return false;
+    }
+
+    /** 开屏跳过按钮的资源 id（GKD 等社区规则里最常见的那一批）。 */
+    public static boolean isSplashId(String id) {
+        return cached("sid" + id, x -> {
+            if (x == null) return false;
+            String s = x.toLowerCase(Locale.US);
+            for (String k : Rules.SPLASH_IDS) if (s.contains(k.toLowerCase(Locale.US))) return true;
+            return false;
+        }, id);
+    }
+
+    /** "扭一扭 / 摇一摇 / 点击查看更多"等互动广告引导文案。 */
+    public static boolean isTwistText(CharSequence t) {
+        if (t == null) return false;
+        String s = t.toString();
+        if (s.length() > 40) return false;
+        for (String k : Rules.TWIST_TEXTS) if (s.contains(k)) return true;
         return false;
     }
 
@@ -125,35 +190,57 @@ public final class Matcher {
             return s.contains("\"is_ad\":true") || s.contains("\"ad_type\"") ||
                     s.contains("\"isad\":true") || s.contains("\"ad_flag\"");
         }
-        String cn = o.getClass().getName().toLowerCase(Locale.US);
-        for (String k : Rules.FEED_KEYWORDS) {
-            String l = k.toLowerCase(Locale.US);
-            if (cn.contains(l)) return true;
-        }
-        Class<?> c = o.getClass();
-        while (c != null && c != Object.class) {
-            for (Field f : c.getDeclaredFields()) {
-                String n = f.getName().toLowerCase(Locale.US);
-                for (String k : Rules.FEED_KEYWORDS) if (n.contains(k.toLowerCase(Locale.US))) return true;
+        final Class<?> cls = o.getClass();
+        return cached("f" + cls.getName(), x -> feedClassHit(cls), cls.getName());
+    }
+
+    private static boolean feedClassHit(Class<?> start) {
+        String l = start.getName().toLowerCase(Locale.US);
+        for (String k : Rules.FEED_KEYWORDS) if (l.contains(k.toLowerCase(Locale.US))) return true;
+        try {
+            Class<?> c = start;
+            int d = 0;
+            while (c != null && c != Object.class && d++ < 3) {
+                for (Field f : c.getDeclaredFields()) {
+                    String n = f.getName().toLowerCase(Locale.US);
+                    for (String k : Rules.FEED_KEYWORDS) if (n.contains(k.toLowerCase(Locale.US))) return true;
+                }
+                c = c.getSuperclass();
             }
-            c = c.getSuperclass();
-        }
+        } catch (Throwable ignored) {}
         return false;
     }
 
-    public static boolean isAdActivity(String className) {
+    private static boolean adActivity(String className) {
         if (className == null) return false;
         for (String k : Rules.AD_ACTIVITIES) if (className.contains(k)) return true;
         return false;
     }
 
-    /** 摇一摇拦截只在调用栈里出现广告 SDK 前缀时触发。 */
+    public static boolean isAdActivity(String className) {
+        return cached("a" + className, Matcher::adActivity, className);
+    }
+
+    /** 应用内广告配置键：必须是明确广告键，且排除 adapter/load/version 等基础配置。 */
+    public static boolean isPrivacyKey(String key) {
+        return cached("pk" + key, x -> {
+            if (x == null) return false;
+            String s = x.toLowerCase(Locale.US);
+            if (!(s.contains("ad") || s.contains("advert") || s.contains("guanggao"))) return false;
+            for (String b : Rules.PRIVACY_EXCLUSIONS) if (s.contains(b)) return false;
+            for (String k : Rules.PRIVACY_KEYS) if (s.contains(k.toLowerCase(Locale.US))) return true;
+            return false;
+        }, key);
+    }
+
+    /** 摇一摇拦截：调用栈含广告 SDK 前缀，或含 ad/splash/twist 类片段。 */
     public static boolean hasAdSdkInStack(StackTraceElement[] st) {
         if (st == null) return false;
         int n = Math.min(st.length, 24);
         for (int i = 0; i < n; i++) {
-            String c = st[i].getClassName();
+            String c = st[i].getClassName().toLowerCase(Locale.US);
             for (String p : Rules.SDK_PREFIXES) if (c.startsWith(p)) return true;
+            for (String k : Rules.STACK_AD_HINTS) if (c.contains(k)) return true;
         }
         return false;
     }
