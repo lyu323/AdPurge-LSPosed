@@ -35,6 +35,7 @@ public final class DialogBlocker {
     }
 
     private static boolean block(HookKit k, String what, String text) {
+        if (!Cfg.on(Cfg.K_DIALOG, true)) return false;
         if (!Matcher.isMarketingText(text)) return false;
         k.hit("popup blocked " + what + " [" +
                 text.replace('\n', ' ').substring(0, Math.min(48, text.length())) + "]");

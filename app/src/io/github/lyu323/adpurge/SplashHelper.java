@@ -38,7 +38,7 @@ public final class SplashHelper {
     }
 
     private static void scan(View v, int depth, HookKit k) {
-        if (v == null || depth > MAX_DEPTH) return;
+        if (v == null || depth > MAX_DEPTH || !Cfg.on(Cfg.K_SPLASH, true)) return;
         try {
             if (v instanceof TextView && v.getVisibility() == View.VISIBLE &&
                     Matcher.isSkipText(((TextView) v).getText())) {

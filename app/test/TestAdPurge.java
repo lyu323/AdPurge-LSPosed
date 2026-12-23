@@ -18,8 +18,8 @@ public class TestAdPurge {
     static class NormalItem { String title; long id; }
 
     public static void main(String[] a) throws Exception {
-        final String APK = "/data/workspace/adpurge_repo/dist/AdPurge_v2.0.0_Modern_API102.apk";
-        System.out.println("=== AdPurge v2.0.0 (Modern API 102) 冒烟测试 ===\n");
+        final String APK = "/data/workspace/adpurge_repo/dist/AdPurge_v2.1.0_Modern_API102.apk";
+        System.out.println("=== AdPurge v2.1.0 (Modern API 102) 冒烟测试 ===\n");
 
         System.out.println("-- 域名层 --");
         ok(Matcher.hostOf("https://api-access.pangolin-sdk-toutiao.com/api?x=1")
@@ -66,17 +66,25 @@ public class TestAdPurge {
         ok(!Matcher.isPopupAdText("消息列表"), "普通文本");
         ok(Matcher.isFeedAdObject(new AdItem()), "信息流 ad 字段对象命中");
         ok(!Matcher.isFeedAdObject(new NormalItem()), "普通信息流对象放行");
+        Map<String,Object> adMap = new HashMap<>(); adMap.put("is_ad", Boolean.TRUE); adMap.put("title", "广告");
+        Map<String,Object> okMap = new HashMap<>(); okMap.put("title", "正常帖子");
+        ok(Matcher.isFeedAdObject(adMap), "Map 带 is_ad=true 命中（应用内数据层）");
+        ok(!Matcher.isFeedAdObject(okMap), "普通 Map 放行");
+        ok(Matcher.isFeedAdObject("{\"is_ad\":true}"), "JSON 串 ad 标记命中");
         StackTraceElement[] ad = {new StackTraceElement("com.bytedance.sdk.openadsdk.core.NativeAd", "f", "a", 1)};
         StackTraceElement[] normal = {new StackTraceElement("android.app.Activity", "onResume", "a", 1)};
         ok(Matcher.hasAdSdkInStack(ad), "调用栈含广告 SDK");
         ok(!Matcher.hasAdSdkInStack(normal), "正常调用栈放行");
 
         System.out.println("-- 规则库自洽 --");
-        ok(Rules.FORMAT == 2 && "2.0.0".equals(Rules.VERSION), "规则格式 v2");
-        ok(Rules.sdkCount() >= 100, "SDK 规则 >= 100 组（实际 " + Rules.sdkCount() + "）");
-        ok(Rules.domainCount() >= 150, "广告域名 >= 150 条（实际 " + Rules.domainCount() + "）");
-        ok(Rules.scopeCount() >= 140, "推荐应用 >= 140 个（实际 " + Rules.scopeCount() + "）");
-        ok(Rules.SDK_PREFIXES.length >= 40 && Rules.VIEW_KEYWORDS.length >= 60, "前缀/视图关键字规模");
+        ok(Rules.FORMAT == 3 && "2.1.0".equals(Rules.VERSION), "规则格式 v3");
+        ok(Rules.sdkCount() >= 160, "SDK 规则 >= 160 组（实际 " + Rules.sdkCount() + "）");
+        ok(Rules.domainCount() >= 290, "广告域名 >= 290 条（实际 " + Rules.domainCount() + "）");
+        ok(Rules.scopeCount() >= 330, "推荐应用 >= 330 个（实际 " + Rules.scopeCount() + "）");
+        ok(Rules.SDK_PREFIXES.length >= 45 && Rules.VIEW_KEYWORDS.length >= 110, "前缀/视图关键字规模");
+        ok(Rules.PRIVACY_KEYS.length >= 30, "应用内广告开关键 >= 30（实际 " + Rules.PRIVACY_KEYS.length + "）");
+        ok(Rules.APP_RULES.length >= 15, "按应用定制规则 >= 15 个（实际 " + Rules.APP_RULES.length + "）");
+        ok(Rules.INAPP_VIEW_KEYWORDS.length >= 10, "应用内广告位关键字规模");
         ok(Rules.MARKETING_WORDS.length >= 25 && Rules.SDK_READY_METHODS.length >= 10, "营销词/就绪方法规模");
         Set<String> seen = new HashSet<String>();
         boolean dup = false, conflict = false, valid = true;
@@ -105,7 +113,7 @@ public class TestAdPurge {
         ok(prop.contains("staticScope=false") && prop.contains("exceptionMode=protective"), "module.prop 可扩作用域/保护模式");
         List<String> scope = Arrays.asList(new String(read(z, "META-INF/xposed/scope.list"), "UTF-8")
                 .trim().split("\\r?\\n"));
-        ok(scope.size() >= 140 && scope.size() == new HashSet<String>(scope).size(),
+        ok(scope.size() >= 330 && scope.size() == new HashSet<String>(scope).size(),
                 "scope.list " + scope.size() + " 个且不重复");
         ok(scope.contains("io.github.lyu323.adpurge") && scope.contains("com.tencent.mm") &&
                 scope.contains("com.ss.android.ugc.aweme"), "scope.list 含模块自身与常见应用");
@@ -115,18 +123,26 @@ public class TestAdPurge {
         ok(!mfText.contains("xposedmodule") && !mfText.contains("xposeddescription") &&
                 !mfText.contains("xposedminversion") && !mfText.contains("xposedscope") &&
                 !mfText.contains("xposedsharedprefs"), "ZERO legacy：Manifest 无任何 xposed* meta-data");
+        ok(mfText.contains("directBootAware"), "XposedService Provider 声明 directBootAware（对齐官方）");
         ok(mfText.contains("XposedProvider") && mfText.contains("XposedService"), "声明 service Provider");
         byte[] rules = read(z, "assets/rules.json");
-        ok(rules.length > 15000 && new String(rules, "UTF-8").contains("pangolin-sdk-toutiao"),
+        String rulesText = new String(rules, "UTF-8");
+        ok(rules.length > 25000 && rulesText.contains("pangolin-sdk-toutiao"),
                 "rules.json 随包发布且可读");
+        ok(rulesText.contains("privacy_keys") && rulesText.contains("app_rules") &&
+                rulesText.contains("\"version\": \"2.1.0\""), "规则含应用内开关键与按应用定制");
         byte[] dex = read(z, "classes.dex");
         String dexText = new String(dex, "ISO-8859-1");
         ok(dexText.contains("Lio/github/lyu323/adpurge/ModernEntry;"), "dex 含 ModernEntry");
         ok(!dexText.contains("Lde/robv/android/xposed/XposedBridge;") ||
                 !dexText.contains("Lio/github/lyu323/adpurge/MainHook;"), "dex 不含 legacy 入口类");
+        for (String c : new String[]{"InAppBlocker", "FallbackCfg", "LocalCfg", "ModernEntry"})
+            ok(dexText.contains("Lio/github/lyu323/adpurge/" + c + ";"), "dex 含 " + c);
         ok(z.getEntry("resources.arsc") != null, "resources.arsc 存在");
         for (String s : new String[]{"install begin pkg=", "install done pkg=", "[AdPurge] ",
-                "getRemotePreferences", "updateRemotePreferences", "enable_dialog", "enable_feed",
+                "getRemotePreferences", "updateRemotePreferences", "GetConfig", "enable_dialog",
+                "enable_inapp", "enable_data", "enable_privacy", "app-specific ",
+                "XposedProvider: binder received",
                 "com.bytedance.sdk.openadsdk.TTAdSdk", "api-access.pangolin-sdk-toutiao.com"})
             ok(dexText.contains(s), "dex 字符串 " + s);
         z.close();

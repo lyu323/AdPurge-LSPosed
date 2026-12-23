@@ -23,6 +23,7 @@ public final class ViewBlocker {
         if (!Cfg.on(Cfg.K_VIEW, true)) return 0;
         int before = k.hooks();
         k.hookAll(ViewGroup.class, "addView", chain -> {
+            if (!Cfg.on(Cfg.K_VIEW, true)) return chain.proceed();
             try {
                 for (Object a : chain.getArgs()) {
                     if (!(a instanceof View)) continue;
@@ -37,6 +38,7 @@ public final class ViewBlocker {
             return chain.proceed();
         });
         k.hookAll(View.class, "setVisibility", chain -> {
+            if (!Cfg.on(Cfg.K_VIEW, true)) return chain.proceed();
             try {
                 Object o = chain.getThisObject();
                 if (o instanceof View && isAdView((View) o)) {

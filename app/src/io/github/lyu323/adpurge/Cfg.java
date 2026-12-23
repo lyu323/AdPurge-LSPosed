@@ -2,12 +2,15 @@ package io.github.lyu323.adpurge;
 
 import android.content.SharedPreferences;
 
+import java.util.Map;
+
 import io.github.libxposed.api.XposedModule;
 
 /**
- * Hook 侧配置：Modern API 102 的 Remote Preferences（框架数据库，目标进程只读）。
- * 设置页通过 libxposed service 写同一 group；读不到时退回"自动模式 + 全层开启"的安全默认值。
- * 不再使用已废弃的 XSharedPreferences —— 这正是迁移到现代 API 要修掉的东西。
+ * Hook 侧配置：Modern API 102 的 Remote Preferences（框架数据库，目标进程只读）+ 本地 Provider 兜底。
+ * v2.1：框架 service binder 没送达时，FallbackCfg 从模块 App 的 GetConfig 通道取本地暂存值，
+ * 设置页开关依然生效；优先级 = 远端已写入的值 > 本地暂存 > 安全默认值。
+ * 不再使用已废弃的 XSharedPreferences。
  */
 public final class Cfg {
 
@@ -26,7 +29,16 @@ public final class Cfg {
     public static final String K_VERBOSE = "verbose";
     public static final String K_MODE = "mode";
 
+    // v2.1 新增：应用内广告（不止开屏）
+    public static final String K_INAPP = "enable_inapp";        // 应用内视图/列表/落地页
+    public static final String K_DATA = "enable_data";          // 数据层剔除广告项
+    public static final String K_PRIVACY = "enable_privacy";    // 关闭个性化广告开关
+    public static final String K_LANDING = "enable_landing";    // 拦广告落地页跳转（默认关）
+    public static final String K_TOAST = "enable_toast";        // 广告 Toast / Snackbar
+    public static final String K_AGGRESSIVE = "aggressive";    // 激进模式（默认关）
+
     private static SharedPreferences prefs;
+    private static volatile Map<String, Object> fallback;
     private static boolean warned;
 
     private Cfg() {}
@@ -37,10 +49,28 @@ public final class Cfg {
         warnOnce();
     }
 
+    public static void setFallback(Map<String, Object> m) {
+        fallback = m;
+        AdLog.i("配置兜底通道就绪，" + (m == null ? 0 : m.size()) + " 项");
+    }
+
+    private static Object remote(String key) {
+        if (prefs != null) {
+            try { if (prefs.contains(key)) return prefs.getAll().get(key); }
+            catch (Throwable ignored) {}
+        }
+        Map<String, Object> f = fallback;
+        return f == null ? null : f.get(key);
+    }
+
     private static boolean raw(String key, boolean def) {
-        if (prefs == null) return def;
-        try { return prefs.getBoolean(key, def); }
-        catch (Throwable t) { return def; }
+        Object v = remote(key);
+        return v instanceof Boolean ? (Boolean) v : def;
+    }
+
+    private static String rawString(String key, String def) {
+        Object v = remote(key);
+        return v instanceof String ? (String) v : def;
     }
 
     public static boolean on(String key, boolean def) {
@@ -48,12 +78,11 @@ public final class Cfg {
         return raw(key, def);
     }
 
+    public static boolean aggressive() { return on(K_AGGRESSIVE, false); }
+
     public static String mode() {
-        if (prefs == null) return "auto";
-        try {
-            String m = prefs.getString(K_MODE, "auto");
-            return "blacklist".equals(m) || "whitelist".equals(m) ? m : "auto";
-        } catch (Throwable t) { return "auto"; }
+        String m = rawString(K_MODE, "auto");
+        return "blacklist".equals(m) || "whitelist".equals(m) ? m : "auto";
     }
 
     public static String appKey(String pkg) { return "app_" + pkg.replace('.', '_'); }
@@ -70,9 +99,11 @@ public final class Cfg {
         try { return prefs.getAll() != null; } catch (Throwable t) { return false; }
     }
 
+    public static boolean fallbackReady() { return fallback != null; }
+
     public static void warnOnce() {
         if (warned) return;
         warned = true;
-        if (!prefReadable()) AdLog.i("远程偏好未就绪，使用默认配置（自动模式 / 全层开启）");
+        if (!prefReadable()) AdLog.i("远程偏好未就绪，等待本地配置兜底通道");
     }
 }

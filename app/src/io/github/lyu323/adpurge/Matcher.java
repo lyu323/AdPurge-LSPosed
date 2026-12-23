@@ -105,9 +105,26 @@ public final class Matcher {
         return false;
     }
 
-    /** 信息流数据层：对象自身带 ad/isAd/feedAd 等字段或方法名特征。 */
+    /** 数据层：对象自身带 ad/isAd/feedAd 等字段或类名特征；Map 的 ad 标记键同样命中。 */
     public static boolean isFeedAdObject(Object o) {
         if (o == null) return false;
+        if (o instanceof java.util.Map) {
+            java.util.Map<?, ?> m = (java.util.Map<?, ?>) o;
+            for (Object k : m.keySet()) {
+                String n = String.valueOf(k).toLowerCase(Locale.US);
+                for (String w : Rules.FEED_KEYWORDS) if (n.contains(w.toLowerCase(Locale.US))) {
+                    Object v = m.get(k);
+                    if (Boolean.TRUE.equals(v) || "1".equals(String.valueOf(v)) ||
+                            "ad".equals(String.valueOf(v)) || "广告".equals(String.valueOf(v))) return true;
+                }
+            }
+            return false;
+        }
+        if (o instanceof CharSequence) {
+            String s = o.toString().toLowerCase(Locale.US);
+            return s.contains("\"is_ad\":true") || s.contains("\"ad_type\"") ||
+                    s.contains("\"isad\":true") || s.contains("\"ad_flag\"");
+        }
         String cn = o.getClass().getName().toLowerCase(Locale.US);
         for (String k : Rules.FEED_KEYWORDS) {
             String l = k.toLowerCase(Locale.US);
@@ -143,7 +160,7 @@ public final class Matcher {
 
     public static String stats() {
         return "SDK 规则 " + Rules.sdkCount() + " 组 / 广告域名 " + Rules.domainCount() +
-                " 条 / 视图关键字 " + Rules.VIEW_KEYWORDS.length + " 个 / 推荐应用 " +
-                Rules.scopeCount() + " 个";
+                " 条 / 视图关键字 " + Rules.VIEW_KEYWORDS.length + " 个 / 应用内规则 " +
+                Rules.appRuleCount() + " 个 / 推荐应用 " + Rules.scopeCount() + " 个";
     }
 }

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""构建 AdPurge v2.0.0（Modern Xposed API 102）：
+"""构建 AdPurge v2.1.0（Modern Xposed API 102）：
 规则生成 → libxposed stub → ecj → D8 → aapt2 → v2 签名 → 强校验。
 
 关键：产物不含任何 legacy 标记（assets/xposed_init 与 4 个 xposed* meta-data 全部移除），
@@ -15,7 +15,7 @@ from axml_inject import Axml, find_subtree
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TOOLS = '/data/workspace/neo8/tools'
-OUT = os.path.join(os.path.dirname(ROOT), 'dist', 'AdPurge_v2.0.0_Modern_API102.apk')
+OUT = os.path.join(os.path.dirname(ROOT), 'dist', 'AdPurge_v2.1.0_Modern_API102.apk')
 PKG = 'io.github.lyu323.adpurge'
 ENTRY = PKG + '.ModernEntry'
 LINKRES = os.path.join(ROOT, 'link', 'res')
@@ -92,7 +92,7 @@ def prepare_res():
         '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
         '  <string name="app_name">净广 AdPurge</string>\n'
         '  <string name="module_description">通用去广告模块（Modern Xposed API 102）：'
-        '七层拦截 + 107 组 SDK 规则 + 161 条广告域名 + 154 个推荐应用，'
+        '七层拦截 + 107 组 SDK 规则 + 298 条广告域名 + 334 个推荐应用，'
         '规则随包开源，远程偏好逐层可关</string>\n'
         '</resources>\n')
     print('resources generated (5 densities + adaptive + android:description)')
@@ -103,8 +103,8 @@ def write_manifest():
     open(MANIFEST, 'w', encoding='utf-8').write('''<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.lyu323.adpurge"
-    android:versionCode="2000"
-    android:versionName="2.0.0">
+    android:versionCode="2100"
+    android:versionName="2.1.0">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
@@ -122,8 +122,8 @@ def write_manifest():
         <provider
             android:name="io.github.libxposed.service.XposedProvider"
             android:authorities="io.github.lyu323.adpurge.XposedService"
-            android:exported="true"
-            android:multiprocess="false" />
+            android:directBootAware="true"
+            android:exported="true" />
 
         <activity
             android:name=".SettingsActivity"
@@ -144,7 +144,7 @@ def generate():
     run([sys.executable, os.path.join(ROOT, 'gen_rules.py')])
     d = json.load(open(RULES, encoding='utf-8'))
     pkgs = list(dict.fromkeys(d['scope_packages']))
-    assert len(pkgs) >= 100 and all('.' in p and ' ' not in p for p in pkgs)
+    assert len(pkgs) >= 300 and all('.' in p and ' ' not in p for p in pkgs)
     return {
         'META-INF/xposed/java_init.list': (ENTRY + '\n').encode(),
         'META-INF/xposed/module.prop': MODULE_PROP.encode(),
@@ -241,7 +241,7 @@ def sign_and_verify(dex, meta, nscope):
     assert prop['minApiVersion'] == '101' and prop['targetApiVersion'] == '102'
     assert prop['staticScope'] == 'false' and prop['exceptionMode'] == 'protective'
     scope = z.read('META-INF/xposed/scope.list').decode().strip().splitlines()
-    assert len(scope) == nscope == len(set(scope)) and len(scope) >= 100
+    assert len(scope) == nscope == len(set(scope)) and len(scope) >= 300
     assert PKG in scope
     print('modern meta: min=101 target=102 staticScope=false | scope.list =', len(scope), 'apps')
 
@@ -252,12 +252,16 @@ def sign_and_verify(dex, meta, nscope):
     a = Axml(mf)
     ns = a.nodes()
     metas, providers, launchers, pkg, desc = [], [], [], None, False
+    attrs = set()
     for i, x in enumerate(ns):
         if x['kind'] != 'START': continue
+        for at in x['attrs']:
+            try: attrs.add(a.s(at['name']))
+            except (KeyError, IndexError, TypeError): pass
         if x['sname'] == 'manifest':
             for at in x['attrs']:
                 if a.s(at['name']) == 'package': pkg = a.s(at['raw'])
-                if a.s(at['name']) == 'versionCode': assert at['data'] == 2000
+                if a.s(at['name']) == 'versionCode': assert at['data'] == 2100
         if x['sname'] == 'application':
             for at in x['attrs']:
                 if a.s(at['name']) == 'description': desc = True
@@ -275,11 +279,13 @@ def sign_and_verify(dex, meta, nscope):
                 launchers.append([a.s(at['raw']) for at in x['attrs'] if a.s(at['name']) == 'name'][0])
     legacy = [m for m in metas if m.startswith('xposed')]
     print('package:', pkg, '| meta-data:', metas, '| providers:', providers, '| launchers:', launchers)
+    print('attrs:', len(attrs), '| directBootAware:', 'directBootAware' in attrs)
     assert pkg == PKG and desc and len(launchers) == 1
     assert launchers[0].endswith('SettingsActivity')
     assert not legacy, 'legacy xposed meta-data present: %s' % legacy
     assert 'io.github.libxposed.service.XposedProvider' in providers
-    assert b'xposedmodule' not in mf and b'xposeddescription' not in mf
+    assert 'directBootAware' in attrs, 'XposedService provider must be directBootAware'
+    assert not any(n.lower().startswith('xposed') for n in attrs), 'legacy xposed attr in manifest'
     print('ZERO legacy marks  ✔  (no xposed_init / no xposed* meta-data)')
 
     cls = dex_classes(dex)
@@ -289,11 +295,14 @@ def sign_and_verify(dex, meta, nscope):
     print('dex classes:', len(cls), '| stub class_defs:', bad)
     for name in ('ModernEntry', 'Cfg', 'AdLog', 'Matcher', 'Rules', 'HookKit',
                  'SdkBlocker', 'ViewBlocker', 'NetBlocker', 'SplashHelper',
-                 'ShakeBlocker', 'DialogBlocker', 'FeedBlocker', 'SettingsActivity', 'App'):
+                 'ShakeBlocker', 'DialogBlocker', 'FeedBlocker', 'InAppBlocker',
+                 'FallbackCfg', 'LocalCfg', 'SettingsActivity', 'App'):
         assert ('Lio/github/lyu323/adpurge/%s;' % name) in cls, name
     for k in (b'install begin pkg=', b'install done pkg=', b'[AdPurge] ',
               b'getRemotePreferences', b'updateRemotePreferences', b'config',
-              b'enable_dialog', b'enable_feed', b'api-access.pangolin-sdk-toutiao.com',
+              b'GetConfig', b'enable_inapp', b'enable_data', b'enable_privacy',
+              b'app-specific ', b'XposedProvider: binder received',
+              b'api-access.pangolin-sdk-toutiao.com',
               b'com.bytedance.sdk.openadsdk.TTAdSdk', b'META-INF/xposed'):
         assert k in dex, k
     print('feature strings / all 15 own classes: present  ✔')

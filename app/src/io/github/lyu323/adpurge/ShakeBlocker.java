@@ -11,6 +11,7 @@ public final class ShakeBlocker {
         if (!Cfg.on(Cfg.K_SHAKE, true)) return 0;
         int before = k.hooks();
         k.hookAll(SensorManager.class, "registerListener", chain -> {
+            if (!Cfg.on(Cfg.K_SHAKE, true)) return chain.proceed();
             try {
                 if (Matcher.hasAdSdkInStack(Thread.currentThread().getStackTrace())) {
                     k.hit("shake listener blocked (ad sdk in stack)");

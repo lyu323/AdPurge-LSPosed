@@ -1,7 +1,6 @@
 package io.github.libxposed.service;
 
 import android.os.IBinder;
-import android.os.RemoteException;
 import android.util.Log;
 
 import java.util.HashSet;
@@ -26,9 +25,12 @@ public final class XposedServiceHelper {
         synchronized (cache) {
             try {
                 XposedService s = new XposedService(IXposedService.Stub.asInterface(binder));
-                if (listener == null) cache.add(s);
-                else {
+                if (listener == null) {
+                    Log.d(TAG, "binder cached (listener not ready yet)");
+                    cache.add(s);
+                } else {
                     binder.linkToDeath(() -> listener.onServiceDied(s), 0);
+                    Log.i(TAG, "已连接框架服务: " + s.getFrameworkName() + " " + s.getFrameworkVersion());
                     listener.onServiceBind(s);
                 }
             } catch (Throwable t) { Log.e(TAG, "onBinderReceived", t); }
@@ -42,6 +44,7 @@ public final class XposedServiceHelper {
                 for (XposedService s : cache) {
                     try {
                         s.asInterface().asBinder().linkToDeath(() -> l.onServiceDied(s), 0);
+                        Log.i(TAG, "已连接框架服务: " + s.getFrameworkName() + " " + s.getFrameworkVersion());
                         l.onServiceBind(s);
                     } catch (Throwable t) { Log.e(TAG, "registerListener", t); }
                 }
