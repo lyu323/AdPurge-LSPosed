@@ -2,35 +2,23 @@ package io.github.lyu323.adpurge;
 
 import android.hardware.SensorManager;
 
-import java.util.Set;
-
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.callbacks.XC_LoadPackage;
-
-/**
- * 摇一摇广告：只在调用栈出现广告 SDK 前缀时拦掉传感器注册。
- * 正常计步、横竖屏、游戏体感的注册调用栈里没有那些前缀，一律放行。
- */
+/** ⑤ 摇一摇：只在调用栈含广告 SDK 前缀时拦传感器注册，不影响计步与横竖屏。 */
 public final class ShakeBlocker {
 
     private ShakeBlocker() {}
 
-    public static int install(final XC_LoadPackage.LoadPackageParam lp, final String pkg) {
+    public static int install(final HookKit k, ClassLoader cl) {
         if (!Cfg.on(Cfg.K_SHAKE, true)) return 0;
-        try {
-            Set<XC_MethodHook.Unhook> hs = XposedBridge.hookAllMethods(
-                    SensorManager.class, "registerListener", new XC_MethodHook() {
-                        @Override protected void beforeHookedMethod(MethodHookParam p) {
-                            try {
-                                if (Matcher.hasAdSdkInStack(Thread.currentThread().getStackTrace())) {
-                                    p.setResult(Boolean.FALSE);
-                                    AdLog.d("shake listener blocked (ad sdk in stack)");
-                                }
-                            } catch (Throwable ignored) {}
-                        }
-                    });
-            return hs == null ? 0 : hs.size();
-        } catch (Throwable t) { AdLog.d("sensor hook failed: " + t); return 0; }
+        int before = k.hooks();
+        k.hookAll(SensorManager.class, "registerListener", chain -> {
+            try {
+                if (Matcher.hasAdSdkInStack(Thread.currentThread().getStackTrace())) {
+                    k.hit("shake listener blocked (ad sdk in stack)");
+                    return Boolean.FALSE;
+                }
+            } catch (Throwable ignored) {}
+            return chain.proceed();
+        });
+        return k.hooks() - before;
     }
 }

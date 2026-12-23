@@ -1,13 +1,17 @@
-# 构建产物（build.py 会重新生成）
+# 构建产物（build_v2.py / build.py 会重新生成）
 app/classes/
 app/stub_classes/
 app/dex/
 app/base.apk
 app/compiled.zip
 app/xposed_api_stub.jar
+app/libxposed_api_stub.jar
+app/test/classes/
 app/link/res/mipmap-*/
 app/link/res/values/colors.xml
 app/link/res/values/strings.xml
 app/link/res/values/arrays.xml
+app/link/AndroidManifest.xml
+tools/libxposed-api-102.jar
 *.pyc
 __pycache__/

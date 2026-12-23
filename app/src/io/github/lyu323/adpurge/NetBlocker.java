@@ -2,65 +2,63 @@ package io.github.lyu323.adpurge;
 
 import android.webkit.WebView;
 
-import java.util.Set;
-
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
-import de.robv.android.xposed.callbacks.XC_LoadPackage;
-
-/**
- * 第三层：域名层拦截（AdClose / Ads Kill 的做法）。
- * 不返回 null、不抛异常、不掐断调用链，只把广告 URL 改写掉：
- *   WebView.loadUrl/postUrl -> about:blank
- *   okhttp3.Request.Builder.url(String) -> http://127.0.0.1:1/（连接失败 = 无广告分支）
- * 这样统计/登录/播放等基础服务不会因拦截而崩。
- */
+/** ③ 域名层：WebView / WebViewClient / X5 / OkHttp 请求改写，不掐断调用链。 */
 public final class NetBlocker {
 
     private static final String SINK = "http://127.0.0.1:1/";
     private NetBlocker() {}
 
-    private static XC_MethodHook rewrite(final String api, final String sink, final boolean tracking) {
-        return new XC_MethodHook() {
-            @Override protected void beforeHookedMethod(MethodHookParam p) {
-                try {
-                    if (p.args == null) return;
-                    for (int i = 0; i < p.args.length; i++) {
-                        if (!(p.args[i] instanceof String)) continue;
-                        String u = (String) p.args[i];
-                        if (!Matcher.isAdUrl(u, tracking)) continue;
-                        p.args[i] = sink;
-                        AdLog.d("net " + api + " " + Matcher.hostOf(u) + " -> " + sink);
-                        return;
-                    }
-                } catch (Throwable ignored) {}
-            }
+    /** 把参数里的广告 URL 改写掉再 proceed；没有命中就原样放行。 */
+    private static io.github.libxposed.api.XposedInterface.Hooker rewrite(
+            final HookKit k, final String api, final String sink, final boolean tracking) {
+        return chain -> {
+            try {
+                Object[] a = chain.getArgs().toArray();
+                for (int i = 0; i < a.length; i++) {
+                    if (!(a[i] instanceof String)) continue;
+                    String u = (String) a[i];
+                    if (!Matcher.isAdUrl(u, tracking)) continue;
+                    a[i] = sink;
+                    k.hit("net " + api + " " + Matcher.hostOf(u) + " -> " + sink);
+                    return chain.proceed(a);
+                }
+            } catch (Throwable ignored) {}
+            return chain.proceed();
         };
     }
 
-    public static int install(final XC_LoadPackage.LoadPackageParam lp, final String pkg) {
+    public static int install(final HookKit k, ClassLoader cl) {
         if (!Cfg.on(Cfg.K_NET, true)) return 0;
         final boolean tracking = Cfg.on(Cfg.K_TRACKING, false);
-        int hits = 0;
-        try {
-            Set<XC_MethodHook.Unhook> h1 = XposedBridge.hookAllMethods(WebView.class, "loadUrl",
-                    rewrite("WebView.loadUrl", "about:blank", tracking));
-            Set<XC_MethodHook.Unhook> h2 = XposedBridge.hookAllMethods(WebView.class, "postUrl",
-                    rewrite("WebView.postUrl", "about:blank", tracking));
-            if (h1 != null) hits += h1.size();
-            if (h2 != null) hits += h2.size();
-        } catch (Throwable t) { AdLog.d("WebView hook failed: " + t); }
+        int before = k.hooks();
+        k.hookAll(WebView.class, "loadUrl", rewrite(k, "WebView.loadUrl", "about:blank", tracking));
+        k.hookAll(WebView.class, "postUrl", rewrite(k, "WebView.postUrl", "about:blank", tracking));
 
-        // OkHttp3：Request.Builder.url(String) 是绝大多数国内 App 的广告请求入口
-        try {
-            Class<?> b = XposedHelpers.findClassIfExists("okhttp3.Request$Builder", lp.classLoader);
-            if (b != null) {
-                Set<XC_MethodHook.Unhook> h = XposedBridge.hookAllMethods(b, "url",
-                        rewrite("okhttp3.Request.Builder.url", SINK, tracking));
-                if (h != null) hits += h.size();
-            }
-        } catch (Throwable t) { AdLog.d("okhttp3 hook failed: " + t); }
-        return hits;
+        // shouldOverrideUrlLoading：命中广告 URL 直接返回 true（已处理），不再往下加载
+        Class<?> client = HookKit.find("android.webkit.WebViewClient", cl);
+        if (client != null) {
+            k.hookAll(client, "shouldOverrideUrlLoading", chain -> {
+                try {
+                    for (Object a : chain.getArgs()) {
+                        if (!(a instanceof String)) continue;
+                        if (Matcher.isAdUrl((String) a, tracking)) {
+                            k.hit("net WebViewClient blocked " + Matcher.hostOf((String) a));
+                            return Boolean.TRUE;
+                        }
+                    }
+                } catch (Throwable ignored) {}
+                return chain.proceed();
+            });
+        }
+        // 腾讯 X5 内核
+        Class<?> x5 = HookKit.find("com.tencent.smtt.sdk.WebView", cl);
+        if (x5 != null) {
+            k.hookAll(x5, "loadUrl", rewrite(k, "X5.loadUrl", "about:blank", tracking));
+            k.hookAll(x5, "postUrl", rewrite(k, "X5.postUrl", "about:blank", tracking));
+        }
+        // OkHttp3：Request.Builder.url(String)
+        Class<?> b = HookKit.find("okhttp3.Request$Builder", cl);
+        if (b != null) k.hookAll(b, "url", rewrite(k, "okhttp3.Request.Builder.url", SINK, tracking));
+        return k.hooks() - before;
     }
 }

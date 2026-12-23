@@ -1,24 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.lyu323.adpurge"
-    android:versionCode="1000"
-    android:versionName="1.0.0">
+    android:versionCode="2000"
+    android:versionName="2.0.0">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
+    <!-- Modern Xposed API 102 模块：无任何 xposed* meta-data，也不再有 assets/xposed_init -->
     <application
+        android:name=".App"
         android:label="@string/app_name"
+        android:description="@string/module_description"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
         android:theme="@android:style/Theme.Material.Light">
 
-        <meta-data android:name="xposedmodule" android:value="true" />
-        <meta-data android:name="xposeddescription" android:value="@string/xposed_desc" />
-        <meta-data android:name="xposedminversion" android:value="93" />
-        <meta-data android:name="xposedsharedprefs" android:value="true" />
-        <meta-data android:name="xposedscope" android:resource="@array/xposedscope" />
+        <provider
+            android:name="io.github.libxposed.service.XposedProvider"
+            android:authorities="io.github.lyu323.adpurge.XposedService"
+            android:exported="true"
+            android:multiprocess="false" />
 
         <activity
             android:name=".SettingsActivity"

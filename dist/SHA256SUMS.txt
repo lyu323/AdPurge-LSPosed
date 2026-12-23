@@ -1,1 +1,2 @@
 f25d25fef44f9730e2bd51986597260aff4920ef51e5dafdf6b45f866e42b851  dist/AdPurge_v1.0.0_LSPosed模块.apk
+264b75ca5e9a8e38677869fb8ce61eea36d1fd883f0485f41ab6eff5c5f9667c  dist/AdPurge_v2.0.0_Modern_API102.apk

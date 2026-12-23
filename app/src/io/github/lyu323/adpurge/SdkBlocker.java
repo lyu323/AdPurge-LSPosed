@@ -3,18 +3,9 @@ package io.github.lyu323.adpurge;
 import android.app.Activity;
 import android.os.Bundle;
 
-import java.util.Set;
+import io.github.libxposed.api.XposedInterface;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
-import de.robv.android.xposed.callbacks.XC_LoadPackage;
-
-/**
- * 第一层：API 层拦截（MinMinGuard 的 api-based blocking）。
- * 只在类真实存在时 hook；对目标类同名方法的所有重载生效；
- * 返回值按规则给 null/false，让 App 走"无广告"分支而不是等待广告回调。
- */
+/** ① API 层：拦广告 SDK 加载/展示方法 → 返回空结果，让 App 走"无广告"分支。 */
 public final class SdkBlocker {
 
     private SdkBlocker() {}
@@ -26,49 +17,45 @@ public final class SdkBlocker {
         return null;
     }
 
-    public static int install(final XC_LoadPackage.LoadPackageParam lp, final String pkg) {
+    public static int install(final HookKit k, ClassLoader cl) {
         if (!Cfg.on(Cfg.K_SDK, true)) return 0;
-        int hits = 0;
-        for (String[] r : Rules.SDK) {
-            final String cls = r[1], mode = r[2];
-            final Object result = retOf(mode);
-            Class<?> c;
-            try { c = XposedHelpers.findClassIfExists(cls, lp.classLoader); }
-            catch (Throwable t) { continue; }
+        int before = k.hooks();
+        for (final String[] r : Rules.SDK) {
+            Class<?> c = HookKit.find(r[1], cl);
             if (c == null) continue;
+            final Object result = retOf(r[2]);
             for (int i = 3; i < r.length; i++) {
                 final String mn = r[i];
-                try {
-                    Set<XC_MethodHook.Unhook> hs = XposedBridge.hookAllMethods(c, mn,
-                            new XC_MethodHook() {
-                                @Override protected void beforeHookedMethod(MethodHookParam p) {
-                                    p.setResult(result);
-                                    AdLog.d("sdk " + r[0] + "." + mn + " <- " + mode);
-                                }
-                            });
-                    if (hs != null && !hs.isEmpty()) {
-                        hits += hs.size();
-                        AdLog.d("sdk hit " + r[0] + "." + mn + " (" + hs.size() + " overloads)");
-                    }
-                } catch (Throwable t) { AdLog.d("sdk miss " + r[0] + "." + mn + ": " + t); }
+                int got = k.hookAll(c, mn, chain -> {
+                    k.hit("sdk " + r[0] + "." + mn + " <- " + r[2]);
+                    return result;
+                });
+                if (got > 0) AdLog.d("sdk hit " + r[0] + "." + mn + " (" + got + " overloads)");
+            }
+            // 可用性/就绪态一律 false：避免 App 死等广告回调（XLR8 Guard 思路）
+            for (final String ready : Rules.SDK_READY_METHODS) {
+                k.hookAll(c, ready, chain -> {
+                    k.hit("sdk ready=false " + r[0] + "." + ready);
+                    return Boolean.FALSE;
+                });
             }
         }
-        // 广告 SDK 的全屏 Activity：onCreate 之后立刻 finish，不破坏 Activity 生命周期。
-        try {
-            XposedHelpers.findAndHookMethod("android.app.Activity", lp.classLoader,
-                    "onCreate", "android.os.Bundle", new XC_MethodHook() {
-                        @Override protected void afterHookedMethod(MethodHookParam p) {
-                            try {
-                                if (!(p.thisObject instanceof Activity)) return;
-                                String n = p.thisObject.getClass().getName();
-                                if (Matcher.isAdActivity(n)) {
-                                    ((Activity) p.thisObject).finish();
-                                    AdLog.d("ad activity finished " + n);
-                                }
-                            } catch (Throwable ignored) {}
-                        }
+        // 广告 SDK 的全屏 Activity：onCreate 之后立刻 finish
+        Class<?> act = HookKit.find("android.app.Activity", cl);
+        if (act != null) {
+            k.hookAll(act, "onCreate",
+                    (XposedInterface.Hooker) chain -> {
+                        Object r = chain.proceed();
+                        try {
+                            Object o = chain.getThisObject();
+                            if (o instanceof Activity && Matcher.isAdActivity(o.getClass().getName())) {
+                                ((Activity) o).finish();
+                                k.hit("ad activity finished " + o.getClass().getName());
+                            }
+                        } catch (Throwable ignored) {}
+                        return r;
                     });
-        } catch (Throwable t) { AdLog.d("activity hook unavailable: " + t); }
-        return hits;
+        }
+        return k.hooks() - before;
     }
 }

@@ -1,16 +1,16 @@
 package io.github.lyu323.adpurge;
 
+import java.lang.reflect.Field;
 import java.util.Locale;
 
 /**
  * 纯逻辑匹配层：不依赖 Android / Xposed，可在 JVM 上直接跑单测。
- * 三层判据对应上游 MinMinGuard 的三种 blocking 策略，再加一层网络域名判据。
+ * v2：域名 / 视图类名 / 资源 id / 跳过文案 / 调用栈 / 营销文案 / 信息流字段 七类判据。
  */
 public final class Matcher {
 
     private Matcher() {}
 
-    /** 从 URL 里取 host（小写，去端口/路径），不是合法 URL 时返回空串。 */
     public static String hostOf(String url) {
         if (url == null) return "";
         String s = url.trim();
@@ -50,7 +50,6 @@ public final class Matcher {
         return isAdHost(hostOf(url), blockTracking);
     }
 
-    /** 视图类名：命中广告关键字且不含白名单片段（Adapter/Shadow/Header...）。 */
     public static boolean isAdViewClass(String className) {
         if (className == null || className.isEmpty()) return false;
         String s = className.toLowerCase(Locale.US);
@@ -59,7 +58,6 @@ public final class Matcher {
         return false;
     }
 
-    /** 资源 id 名：id_keywords 子串 + ad_/ads_ 前缀、_ad/_ads 后缀。 */
     public static boolean isAdIdName(String idName) {
         if (idName == null || idName.isEmpty()) return false;
         String s = idName.toLowerCase(Locale.US);
@@ -68,14 +66,61 @@ public final class Matcher {
                 s.endsWith("_ad") || s.endsWith("_ads");
     }
 
-    /** 跳过按钮文案：短文本 + 跳过类词，排除基础服务弹窗用词。 */
     public static boolean isSkipText(CharSequence t) {
         if (t == null) return false;
         String s = t.toString().trim();
         if (s.isEmpty() || s.length() > 16) return false;
-        for (String bad : new String[]{"登录", "验证", "支付", "更新", "协议", "权限", "确定", "取消", "下一步"})
-            if (s.contains(bad)) return false;
+        if (isBasicServiceText(s)) return false;
         for (String k : Rules.SKIP_TEXTS) if (s.contains(k.trim()) || k.trim().contains(s)) return true;
+        return false;
+    }
+
+    /** 登录 / 验证 / 权限 / 协议 / 更新 / 支付等基础服务弹窗一律放行。 */
+    public static boolean isBasicServiceText(String s) {
+        if (s == null) return false;
+        for (String bad : Rules.DIALOG_EXCLUSIONS) if (s.contains(bad)) return true;
+        return false;
+    }
+
+    /** 弹窗广告：强营销词命中即拦；弱信号要求"推广/活动" + 动作词同时成立。 */
+    public static boolean isMarketingText(String s) {
+        if (s == null || s.isEmpty()) return false;
+        if (isBasicServiceText(s)) return false;
+        for (String k : Rules.MARKETING_WORDS) {
+            if (s.contains(k)) {
+                if ("广告".equals(k) || "推广".equals(k) || "赞助".equals(k) ||
+                        "活动".equals(k) || "福利".equals(k)) {
+                    if (s.contains("关闭") || s.contains("跳过") || s.contains("立即") ||
+                            s.contains("去看看") || s.contains("了解更多") || s.contains("领取")) return true;
+                } else return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean isPopupAdText(String s) {
+        if (s == null) return false;
+        String l = s.toLowerCase(Locale.US);
+        for (String k : Rules.POPUP_KEYWORDS) if (l.contains(k.toLowerCase(Locale.US))) return true;
+        return false;
+    }
+
+    /** 信息流数据层：对象自身带 ad/isAd/feedAd 等字段或方法名特征。 */
+    public static boolean isFeedAdObject(Object o) {
+        if (o == null) return false;
+        String cn = o.getClass().getName().toLowerCase(Locale.US);
+        for (String k : Rules.FEED_KEYWORDS) {
+            String l = k.toLowerCase(Locale.US);
+            if (cn.contains(l)) return true;
+        }
+        Class<?> c = o.getClass();
+        while (c != null && c != Object.class) {
+            for (Field f : c.getDeclaredFields()) {
+                String n = f.getName().toLowerCase(Locale.US);
+                for (String k : Rules.FEED_KEYWORDS) if (n.contains(k.toLowerCase(Locale.US))) return true;
+            }
+            c = c.getSuperclass();
+        }
         return false;
     }
 
@@ -85,7 +130,7 @@ public final class Matcher {
         return false;
     }
 
-    /** 摇一摇拦截只在调用栈里出现广告 SDK 前缀时触发，不影响计步/横竖屏。 */
+    /** 摇一摇拦截只在调用栈里出现广告 SDK 前缀时触发。 */
     public static boolean hasAdSdkInStack(StackTraceElement[] st) {
         if (st == null) return false;
         int n = Math.min(st.length, 24);
@@ -96,10 +141,9 @@ public final class Matcher {
         return false;
     }
 
-    /** 规则表统计，设置页展示用。 */
     public static String stats() {
         return "SDK 规则 " + Rules.sdkCount() + " 组 / 广告域名 " + Rules.domainCount() +
-                " 条 / 视图关键字 " + Rules.VIEW_KEYWORDS.length + " 个 / 跳过文案 " +
-                Rules.SKIP_TEXTS.length + " 条";
+                " 条 / 视图关键字 " + Rules.VIEW_KEYWORDS.length + " 个 / 推荐应用 " +
+                Rules.scopeCount() + " 个";
     }
 }

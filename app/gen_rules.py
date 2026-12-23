@@ -2,6 +2,7 @@
 """由 assets/rules.json（单一事实来源）生成 src/.../Rules.java。
 
 保持规则可维护：改 JSON 后重跑本脚本再构建 APK，Java 侧永不用手写常量抄一遍。
+v2 起同时生成 SCOPE_PACKAGES，供设置页展示；scope.list 由 build_v2.py 生成。
 """
 import json, os, sys
 
@@ -11,7 +12,6 @@ OUT = os.path.join(ROOT, 'src', 'io', 'github', 'lyu323', 'adpurge', 'Rules.java
 
 
 def jstr(s):
-    """Java 字符串字面量（规则里全是 ASCII/中文，无转义需求）。"""
     return json.dumps(s, ensure_ascii=False)
 
 
@@ -22,9 +22,8 @@ def arr(name, values):
 
 def main():
     d = json.load(open(RULES, encoding='utf-8'))
-    sdk = d['sdk']
     rows = []
-    for name, cls, ret, *methods in sdk:
+    for name, cls, ret, *methods in d['sdk']:
         rows.append('        {' + ', '.join(jstr(x) for x in [name, cls, ret] + methods) + '}')
     s = []
     s.append('package io.github.lyu323.adpurge;\n')
@@ -38,17 +37,21 @@ def main():
                        ('view_whitelist', 'VIEW_WHITELIST'), ('id_keywords', 'ID_KEYWORDS'),
                        ('ad_domains', 'AD_DOMAINS'), ('ad_domain_keywords', 'AD_DOMAIN_KEYWORDS'),
                        ('domain_whitelist', 'DOMAIN_WHITELIST'), ('tracking_domains', 'TRACKING_DOMAINS'),
-                       ('skip_texts', 'SKIP_TEXTS'), ('ad_activities', 'AD_ACTIVITIES')]:
+                       ('skip_texts', 'SKIP_TEXTS'), ('ad_activities', 'AD_ACTIVITIES'),
+                       ('marketing_words', 'MARKETING_WORDS'), ('dialog_exclusions', 'DIALOG_EXCLUSIONS'),
+                       ('popup_keywords', 'POPUP_KEYWORDS'), ('feed_keywords', 'FEED_KEYWORDS'),
+                       ('sdk_ready_methods', 'SDK_READY_METHODS'), ('scope_packages', 'SCOPE_PACKAGES')]:
         s.append(arr(jname, d[key]))
     s.append('    public static int sdkCount() { return SDK.length; }')
     s.append('    public static int domainCount() { return AD_DOMAINS.length; }')
+    s.append('    public static int scopeCount() { return SCOPE_PACKAGES.length; }')
     s.append('    private Rules() {}')
     s.append('}')
     open(OUT, 'w', encoding='utf-8').write('\n'.join(s) + '\n')
     print('generated', OUT)
-    print('  sdk rules =', len(sdk), '| sdk prefixes =', len(d['sdk_prefixes']),
+    print('  sdk rules =', len(d['sdk']), '| prefixes =', len(d['sdk_prefixes']),
           '| domains =', len(d['ad_domains']), '| view keywords =', len(d['view_keywords']),
-          '| skip texts =', len(d['skip_texts']))
+          '| scope =', len(d['scope_packages']))
     return 0
 
 
