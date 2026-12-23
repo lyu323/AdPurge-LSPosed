@@ -60,12 +60,16 @@ public final class FrameworkInfo {
         sb.append(describe(s)).append('\n');
         sb.append(Matcher.stats()).append('\n');
         sb.append("应用档位：off=");
-        int off = 0, safe = 0;
+        int off = 0, safe = 0, hide = 0;
         for (String[] p : Rules.APP_PROFILES) {
             if ("off".equals(p[1])) off++;
             if ("safe".equals(p[1])) safe++;
+            if ("hide".equals(p[1])) hide++;
         }
-        sb.append(off).append(" / safe=").append(safe).append(" / 共 ").append(Rules.profileCount()).append('\n');
+        sb.append(off).append(" / safe=").append(safe).append(" / hide=").append(hide)
+          .append(" / 共 ").append(Rules.profileCount()).append('\n');
+        sb.append("反检测：").append(Rules.securityActivityCount()).append(" 类检测页 / ")
+          .append(Rules.detectClassCount()).append(" 个类名线索\n");
         int n = 0;
         try { n = s == null ? 0 : s.getScope().size(); } catch (Throwable ignored) {}
         sb.append("接口返回作用域：").append(n).append(" 个（0 不代表未勾选）\n");

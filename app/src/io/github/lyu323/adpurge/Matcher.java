@@ -233,6 +233,73 @@ public final class Matcher {
         }, key);
     }
 
+    /** v2.3 ⑨ 反检测：安全提示页文案 / Activity 类名。 */
+    private static boolean securityActivity(String className) {
+        if (className == null) return false;
+        for (String k : Rules.SECURITY_ACTIVITIES) if (className.contains(k)) return true;
+        return false;
+    }
+
+    public static boolean isSecurityActivity(String className) {
+        return cached("sa" + className, Matcher::securityActivity, className);
+    }
+
+    public static boolean isSecurityText(CharSequence t) {
+        if (t == null) return false;
+        String s = t.toString();
+        if (s.isEmpty() || s.length() > 120) return false;
+        for (String k : Rules.SECURITY_TEXTS) if (s.contains(k)) return true;
+        return false;
+    }
+
+    /** 宿主尝试加载的类是否属于 Xposed/LSPosed 框架痕迹。 */
+    private static boolean detectClassName(String name) {
+        if (name == null) return false;
+        String l = name.toLowerCase(Locale.US);
+        for (String k : Rules.DETECT_CLASS_KEYWORDS)
+            if (l.contains(k.toLowerCase(Locale.US))) return true;
+        return false;
+    }
+
+    public static boolean isDetectClassName(String name) {
+        return cached("dc" + name, Matcher::detectClassName, name);
+    }
+
+    /** 宿主探测的文件路径是否含框架痕迹。 */
+    private static boolean detectPath(String path) {
+        if (path == null) return false;
+        String l = path.toLowerCase(Locale.US);
+        for (String k : Rules.DETECT_PATH_KEYWORDS) if (l.contains(k)) return true;
+        return false;
+    }
+
+    public static boolean isDetectPath(String path) {
+        return cached("dp" + path, Matcher::detectPath, path);
+    }
+
+    /** 栈帧类名是否暴露框架/注入痕迹，用于 getStackTrace 净化。 */
+    public static boolean isFrameworkTrace(String className) {
+        if (className == null) return false;
+        String l = className.toLowerCase(Locale.US);
+        for (String k : Rules.TRACE_KEYWORDS) if (l.contains(k)) return true;
+        return false;
+    }
+
+    /** 应用列表里需要隐藏的框架/模块/检测工具包名。 */
+    public static boolean isFrameworkPackage(String pkg) {
+        if (pkg == null) return false;
+        String l = pkg.toLowerCase(Locale.US);
+        for (String k : Rules.TRACE_KEYWORDS) if (l.contains(k)) return true;
+        return l.contains("org.lsposed") || l.contains("de.robv.android.xposed") ||
+                l.contains("applistdetector") || l.contains("mahoshojo") ||
+                l.contains("memorydetector") || l.equals("io.github.lyu323.adpurge");
+    }
+
+    public static String installerFor(String pkg) {
+        // 按安装来源白名单返回第一个合法市场包名；由 AntiDetect 在 getInstallerPackageName 上返回
+        return Rules.INSTALLER_PACKAGES.length == 0 ? "com.android.vending" : Rules.INSTALLER_PACKAGES[0];
+    }
+
     /** 摇一摇拦截：调用栈含广告 SDK 前缀，或含 ad/splash/twist 类片段。 */
     public static boolean hasAdSdkInStack(StackTraceElement[] st) {
         if (st == null) return false;

@@ -46,6 +46,12 @@ def main():
                        ('inapp_view_keywords', 'INAPP_VIEW_KEYWORDS'),
                        ('splash_ids', 'SPLASH_IDS'), ('twist_texts', 'TWIST_TEXTS'),
                        ('stack_ad_hints', 'STACK_AD_HINTS'),
+                       ('security_activities', 'SECURITY_ACTIVITIES'),
+                       ('security_texts', 'SECURITY_TEXTS'),
+                       ('detect_class_keywords', 'DETECT_CLASS_KEYWORDS'),
+                       ('detect_path_keywords', 'DETECT_PATH_KEYWORDS'),
+                       ('trace_keywords', 'TRACE_KEYWORDS'),
+                       ('installer_packages', 'INSTALLER_PACKAGES'),
                        ('scope_packages', 'SCOPE_PACKAGES')]:
         s.append(arr(jname, d[key]))
     ar = []
@@ -64,6 +70,9 @@ def main():
     s.append('    public static int appRuleCount() { return APP_RULES.length; }')
     s.append('    public static int profileCount() { return APP_PROFILES.length; }')
     s.append('    public static int splashIdCount() { return SPLASH_IDS.length; }')
+    s.append('    public static int securityActivityCount() { return SECURITY_ACTIVITIES.length; }')
+    s.append('    public static int detectClassCount() { return DETECT_CLASS_KEYWORDS.length; }')
+    s.append('    public static int installerCount() { return INSTALLER_PACKAGES.length; }')
     s.append('    private Rules() {}')
     s.append('}')
     open(OUT, 'w', encoding='utf-8').write('\n'.join(s) + '\n')

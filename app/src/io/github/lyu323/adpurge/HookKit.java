@@ -30,6 +30,8 @@ public final class HookKit {
 
     /** 拦截哨兵：由 SafeHooker 按返回类型生成安全空值。 */
     public static final Object BLOCK = new Object();
+    /** v2.3：受控抛 ClassNotFoundException（用于隐藏框架类，异常会被宿主检测代码自行捕获）。 */
+    public static final Object THROW_CNF = new Object();
     private static final Object UNSAFE = new Object();
     private static final int MAX_HOOKS = 420;
 
@@ -177,6 +179,11 @@ public final class HookKit {
             try { v = inner.intercept(sc); }
             catch (Throwable t) { return bail(sc, "hooker threw " + t); }
 
+            if (v == THROW_CNF) {
+                // 只抛 ClassNotFoundException：这是宿主检测代码预期的异常类型，SafeHooker 不回退
+                kit.guards.incrementAndGet();
+                throw new ClassNotFoundException("class not found");
+            }
             if (v == BLOCK) {
                 Object z = safeValue(ret);
                 if (z != UNSAFE) return z;

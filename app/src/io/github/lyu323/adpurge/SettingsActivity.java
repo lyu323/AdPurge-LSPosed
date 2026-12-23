@@ -25,17 +25,20 @@ import io.github.libxposed.service.XposedService;
 /** v2.2 设置页：配置写本地暂存 + 尽力同步 Remote Preferences；框架没连上也能生效。 */
 public class SettingsActivity extends PreferenceActivity {
 
+    /** v2.3：避免 onResume 每次全量重建屏幕（枚举 400 个应用是设置页卡顿的主因）。 */
+    private String lastKey;
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         LocalCfg.init(this);
         getPreferenceManager().setSharedPreferencesName("ui_state");
         App.addListener(refresh);
-        rebuild();
+        rebuild(true);
     }
 
     @Override protected void onResume() {
         super.onResume();
-        rebuild(); // 框架 binder 常在页面打开后才送达，重进页面要刷新状态
+        rebuild(false); // 框架 binder 常在页面打开后才送达，重进页面要刷新状态
     }
 
     @Override protected void onDestroy() {
@@ -43,9 +46,14 @@ public class SettingsActivity extends PreferenceActivity {
         super.onDestroy();
     }
 
-    private final Runnable refresh = () -> runOnUiThread(this::rebuild);
+    private final Runnable refresh = () -> runOnUiThread(() -> rebuild(true));
 
-    private void rebuild() { setPreferenceScreen(buildScreen(App.service())); }
+    private void rebuild(boolean force) {
+        String key = App.service() == null ? "0" : "1";
+        if (!force && key.equals(lastKey)) return;
+        lastKey = key;
+        setPreferenceScreen(buildScreen(App.service()));
+    }
 
     private PreferenceScreen buildScreen(XposedService s) {
         PreferenceManager pm = getPreferenceManager();
@@ -70,9 +78,13 @@ public class SettingsActivity extends PreferenceActivity {
                 "本地 Provider 兜底已生效：开关写入设备保护存储，钩子经 GetConfig 读取，无需框架 binder"));
         status.addPreference(info("规则库", Matcher.stats() + " · 规则版本 " + Rules.VERSION));
         status.addPreference(info("稳定性", "SafeHooker 类型安全拦截（不再对返回对象的方法返回 null）· " +
-                Rules.profileCount() + " 个应用档位 · 判定结果有界缓存"));
+                Rules.profileCount() + " 个应用档位 · 判定结果有界缓存 · 配置异步加载不阻塞启动"));
         status.addPreference(info("使用顺序", "启用模块 → 勾选作用域 → 强制停止目标 App 重开 → " +
                 "日志搜 [AdPurge] install begin / install done"));
+        status.addPreference(info("反检测", "⑨ 层覆盖 " + Rules.SECURITY_ACTIVITIES.length + " 类安全检测页 / " +
+                Rules.DETECT_CLASS_KEYWORDS.length + " 个框架类名线索 / " +
+                Rules.DETECT_PATH_KEYWORDS.length + " 个路径线索；默认只给 " +
+                Rules.profileCount() + " 个档位中标记 hide 的 App 启用"));
         Preference diag = info("一键复制诊断信息", "反馈问题时把这段一起带上（框架信息、规则规模、档位、通道）");
         diag.setOnPreferenceClickListener(p -> {
             try {
@@ -111,6 +123,10 @@ public class SettingsActivity extends PreferenceActivity {
                 "默认关；可能与推送/统计共用域名", false));
         layers.addPreference(check(Cfg.K_AGGRESSIVE, "激进模式",
                 "默认关；开启后启用更激进的应用内判定", false));
+        layers.addPreference(check(Cfg.K_ANTIDETECT, "⑨ 反检测 / 安全提示页",
+                "拦「当前版本不安全」类检测页 + 隐藏框架痕迹；默认只对 hide 档 App 启用", true));
+        layers.addPreference(check(Cfg.K_ANTIDETECT_ALL, "附带：对所有应用启用反检测",
+                "默认关。开启后所有作用域内 App 都装 ⑨ 层，覆盖更广但会增加高频 hook 开销", false));
         layers.addPreference(check(Cfg.K_VERBOSE, "详细日志", "逐条打印命中，排障用；平时会刷屏", false));
 
         ListPreference mode = new ListPreference(this);
@@ -152,8 +168,11 @@ public class SettingsActivity extends PreferenceActivity {
             if ("off".equals(p[1])) off++;
             if ("safe".equals(p[1])) safe++;
         }
+        int hid = 0;
+        for (String[] p : Rules.APP_PROFILES) if ("hide".equals(p[1])) hid++;
         profile.addPreference(info("档位说明", "off=" + off + "（系统/支付/风控类完全不注入）· safe=" + safe +
-                "（大厂加固 App 强制只用低风险层）· 其余跟随安全模式开关"));
+                "（大厂加固 App 只用低风险层）· hide=" + hid +
+                "（有完整性/环境检测，启用 ⑨ 反检测）· 其余跟随安全模式开关"));
         int shown = 0;
         for (String[] p : Rules.APP_PROFILES) {
             if (shown++ >= 12) break;
@@ -171,6 +190,13 @@ public class SettingsActivity extends PreferenceActivity {
             scope.addPreference(info(Rules.SCOPE_PACKAGES[i], "推荐项 " + (i + 1)));
 
         PreferenceCategory about = cat(root, "边界与排查");
+        about.addPreference(info("卡在「当前版本不安全」页 / 进不去 App",
+                "① 确认目标 App 在 hide 档或开启「对所有应用启用反检测」 ② 强制停止目标 App 重开 " +
+                "③ ⑨ 层会拦检测页启动并隐藏框架痕迹；若仍卡，打开详细日志搜 antidetect " +
+                "④ 检测页若是 task root，只做视图降级不 finish，避免把 App 直接关掉"));
+        about.addPreference(info("卡在启动界面（黑屏/白屏）",
+                "v2.3 已把配置读取移出 Application.onCreate 主线程；若仍卡，先把安全模式打开、" +
+                "关闭「对所有应用启用反检测」，再强制停止目标 App 重开"));
         about.addPreference(info("勾了作用域还是没效果", "① 强制停止目标 App 重开 ② 日志搜 install begin / install done pkg= " +
                 "③ 64 位设备 + NeoZygisk v2.2 起不注入纯 32 位应用（静默失败，换 Zygisk Next/ReZygisk）" +
                 "④ 部分加固 App 自带注入防护，属档位 off 范围"));

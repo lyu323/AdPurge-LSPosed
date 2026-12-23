@@ -18,8 +18,8 @@ public class TestAdPurge {
     static class NormalItem { String title; long id; }
 
     public static void main(String[] a) throws Exception {
-        final String APK = "/data/workspace/adpurge_repo/dist/AdPurge_v2.2.0_Modern_API102.apk";
-        System.out.println("=== AdPurge v2.2.0 (Modern API 102) 冒烟测试 ===\n");
+        final String APK = "/data/workspace/adpurge_repo/dist/AdPurge_v2.3.0_Modern_API102.apk";
+        System.out.println("=== AdPurge v2.3.0 (Modern API 102) 冒烟测试 ===\n");
 
         System.out.println("-- 域名层 --");
         ok(Matcher.hostOf("https://api-access.pangolin-sdk-toutiao.com/api?x=1")
@@ -91,12 +91,31 @@ public class TestAdPurge {
         StackTraceElement[] twist = {new StackTraceElement("com.luna.biz.ad.AdActivity", "f", "a", 1)};
         ok(Matcher.hasAdSdkInStack(twist), "调用栈含 .ad. 片段命中（扭一摇放宽判定）");
         ok(Matcher.cacheSize() > 0, "判定结果缓存生效");
+        ok(Matcher.isSecurityText("当前版本不安全"), "截图里的「当前版本不安全」文案命中");
+        ok(Matcher.isSecurityText("请在正规应用市场下载"), "截图里的「请在正规应用市场下载」命中");
+        ok(!Matcher.isSecurityText("正在加载首页数据"), "普通文案不误判为安全提示");
+        ok(Matcher.isSecurityActivity("com.x.app.SecurityCheckActivity"), "安全检测页类名命中");
+        ok(Matcher.isSecurityActivity("com.x.app.VersionUnsafeActivity"), "版本不安全页类名命中");
+        ok(!Matcher.isSecurityActivity("com.x.app.MainActivity"), "正常 Activity 不误判");
+        ok(Matcher.isDetectClassName("de.robv.android.xposed.XposedBridge"), "XposedBridge 类名命中");
+        ok(Matcher.isDetectClassName("org.lsposed.lspd.service.LSPModuleService"), "LSPosed 类名命中");
+        ok(!Matcher.isDetectClassName("com.bytedance.sdk.openadsdk.TTAdSdk"), "广告 SDK 类不误判为框架类");
+        ok(Matcher.isDetectPath("/data/adb/lspd/log/modules.log"), "lspd 路径命中");
+        ok(Matcher.isDetectPath("/system/lib/libxposed_art.so"), "libxposed 路径命中");
+        ok(!Matcher.isDetectPath("/proc/self/maps"), "通用 maps 路径不误判（由框架侧隐藏能力覆盖）");
+        ok(!Matcher.isDetectPath("/data/user/0/com.x.app/cache"), "应用自身路径不误判");
+        ok(Matcher.isFrameworkTrace("de.robv.android.xposed.XposedBridge"), "栈帧框架痕迹命中");
+        ok(!Matcher.isFrameworkTrace("android.app.Activity"), "正常栈帧不误判");
+        ok(Matcher.isFrameworkPackage("org.lsposed.manager"), "管理器包名需隐藏");
+        ok(Matcher.isFrameworkPackage("de.robv.android.xposed.installer"), "Xposed Installer 需隐藏");
+        ok(!Matcher.isFrameworkPackage("com.tencent.mm"), "普通应用包名不隐藏");
+        ok(Matcher.installerFor("com.tencent.mm").contains("."), "安装来源返回合法市场包名");
 
         System.out.println("-- 规则库自洽 --");
-        ok(Rules.FORMAT == 4 && "2.2.0".equals(Rules.VERSION), "规则格式 v4");
+        ok(Rules.FORMAT == 5 && "2.3.0".equals(Rules.VERSION), "规则格式 v5");
         ok(Rules.sdkCount() >= 180, "SDK 规则 >= 180 组（实际 " + Rules.sdkCount() + "）");
         ok(Rules.domainCount() >= 360, "广告域名 >= 360 条（实际 " + Rules.domainCount() + "）");
-        ok(Rules.scopeCount() >= 400, "推荐应用 >= 400 个（实际 " + Rules.scopeCount() + "）");
+        ok(Rules.scopeCount() >= 410, "推荐应用 >= 410 个（实际 " + Rules.scopeCount() + "）");
         ok(Rules.SDK_PREFIXES.length >= 45 && Rules.VIEW_KEYWORDS.length >= 110, "前缀/视图关键字规模");
         ok(Rules.PRIVACY_KEYS.length >= 30, "应用内广告开关键 >= 30（实际 " + Rules.PRIVACY_KEYS.length + "）");
         ok(Rules.APP_RULES.length >= 15, "按应用定制规则 >= 15 个（实际 " + Rules.APP_RULES.length + "）");
@@ -107,6 +126,16 @@ public class TestAdPurge {
         ok(Rules.PRIVACY_EXCLUSIONS.length >= 30, "隐私键排除项 >= 30");
         ok(Rules.profileCount() >= 90, "按应用档位 >= 90（实际 " + Rules.profileCount() + "）");
         ok(Rules.splashIdCount() == Rules.SPLASH_IDS.length, "splashIdCount 一致");
+        ok(Rules.SECURITY_ACTIVITIES.length >= 25, "安全检测页类名 >= 25（实际 " + Rules.SECURITY_ACTIVITIES.length + "）");
+        ok(Rules.SECURITY_TEXTS.length >= 18, "安全检测文案 >= 18");
+        ok(Rules.DETECT_CLASS_KEYWORDS.length >= 18, "框架类名线索 >= 18");
+        ok(Rules.DETECT_PATH_KEYWORDS.length >= 20, "框架路径线索 >= 20");
+        ok(Rules.TRACE_KEYWORDS.length >= 8, "栈痕迹关键字 >= 8");
+        ok(Rules.INSTALLER_PACKAGES.length >= 15, "正规市场包名 >= 15");
+        ok(Rules.profileCount() >= 140, "应用档位 >= 140（实际 " + Rules.profileCount() + "）");
+        ok(Rules.securityActivityCount() == Rules.SECURITY_ACTIVITIES.length &&
+                Rules.detectClassCount() == Rules.DETECT_CLASS_KEYWORDS.length &&
+                Rules.installerCount() == Rules.INSTALLER_PACKAGES.length, "计数方法一致");
         ok(Rules.MARKETING_WORDS.length >= 25 && Rules.SDK_READY_METHODS.length >= 10, "营销词/就绪方法规模");
         Set<String> seen = new HashSet<String>();
         boolean dup = false, conflict = false, valid = true;
@@ -135,7 +164,7 @@ public class TestAdPurge {
         ok(prop.contains("staticScope=false") && prop.contains("exceptionMode=protective"), "module.prop 可扩作用域/保护模式");
         List<String> scope = Arrays.asList(new String(read(z, "META-INF/xposed/scope.list"), "UTF-8")
                 .trim().split("\\r?\\n"));
-        ok(scope.size() >= 400 && scope.size() == new HashSet<String>(scope).size(),
+        ok(scope.size() >= 410 && scope.size() == new HashSet<String>(scope).size(),
                 "scope.list " + scope.size() + " 个且不重复");
         ok(scope.contains("io.github.lyu323.adpurge") && scope.contains("com.tencent.mm") &&
                 scope.contains("com.ss.android.ugc.aweme"), "scope.list 含模块自身与常见应用");
@@ -153,19 +182,21 @@ public class TestAdPurge {
                 "rules.json 随包发布且可读");
         ok(rulesText.contains("privacy_keys") && rulesText.contains("app_rules") &&
                 rulesText.contains("splash_ids") && rulesText.contains("app_profiles") &&
-                rulesText.contains("\"version\": \"2.2.0\""), "规则含开屏 id / 应用档位 / 隐私键");
+                rulesText.contains("security_activities") && rulesText.contains("detect_class_keywords") &&
+                rulesText.contains("\"version\": \"2.3.0\""), "规则含反检测字段 / 开屏 id / 应用档位");
         byte[] dex = read(z, "classes.dex");
         String dexText = new String(dex, "ISO-8859-1");
         ok(dexText.contains("Lio/github/lyu323/adpurge/ModernEntry;"), "dex 含 ModernEntry");
         ok(!dexText.contains("Lde/robv/android/xposed/XposedBridge;") ||
                 !dexText.contains("Lio/github/lyu323/adpurge/MainHook;"), "dex 不含 legacy 入口类");
-        for (String c : new String[]{"InAppBlocker", "FallbackCfg", "LocalCfg", "FrameworkInfo", "ModernEntry"})
+        for (String c : new String[]{"InAppBlocker", "FallbackCfg", "LocalCfg", "FrameworkInfo", "AntiDetect", "ModernEntry"})
             ok(dexText.contains("Lio/github/lyu323/adpurge/" + c + ";"), "dex 含 " + c);
         ok(z.getEntry("resources.arsc") != null, "resources.arsc 存在");
         for (String s : new String[]{"install begin pkg=", "install done pkg=", "[AdPurge] ",
                 "getRemotePreferences", "updateRemotePreferences", "GetConfig", "enable_dialog",
                 "enable_inapp", "enable_data", "enable_privacy", "app-specific ",
                 "safe_mode", "SafeHooker", "guard ", "tt_splash_skip_btn", "com.luna.music",
+                "enable_antidetect", "antidetect_all", "antidetect ", "THROW_CNF",
                 "XposedProvider: binder received",
                 "com.bytedance.sdk.openadsdk.TTAdSdk", "api-access.pangolin-sdk-toutiao.com"})
             ok(dexText.contains(s), "dex 字符串 " + s);
@@ -174,7 +205,7 @@ public class TestAdPurge {
         ok(new String(all, "ISO-8859-1").contains("APK Sig Block 42"), "v2 签名块存在");
 
         System.out.println("-- v2.2 防闪退 / 按应用降级 --");
-        ok(Cfg.profileOf("com.kugou.android").equals("safe"), "酷狗音乐强制 safe 档");
+        ok(Cfg.profileOf("com.kugou.android").equals("hide"), "酷狗音乐 hide 档（safe + 反检测）");
         ok(Cfg.profileOf("com.eg.android.AlipayGphone").equals("off"), "支付宝完全不注入");
         ok(Cfg.profileOf("com.example.unknown").equals("auto"), "未登记应用走 auto 档");
         Cfg.setProfile("com.eg.android.AlipayGphone");
@@ -182,7 +213,17 @@ public class TestAdPurge {
         ok(Cfg.safeMode(), "安全模式默认开");
         Cfg.setProfile("com.example.unknown");
         ok(!Cfg.profileOff(), "未登记应用不跳过");
-        ok(Matcher.stats().contains("406"), "统计文本含推荐应用数");
+        ok(Matcher.stats().contains("410"), "统计文本含推荐应用数");
+        System.out.println("-- v2.3 反检测档位 --");
+        ok(Cfg.profileOf("com.tencent.mm").equals("hide"), "微信为 hide 档（启用 ⑨ 反检测）");
+        ok(Cfg.profileOf("com.luna.music").equals("hide"), "汽水音乐为 hide 档");
+        ok(Cfg.profileOf("com.kugou.android").equals("hide"), "酷狗升级 hide 档（防闪退 + 反检测）");
+        ok(!Cfg.antiDetectEnabled(), "auto 档默认不装 ⑨ 层（保证流畅）");
+        Cfg.setProfile("com.tencent.mm");
+        ok(Cfg.antiDetectEnabled(), "hide 档启用 ⑨ 层");
+        Cfg.setProfile("com.example.unknown");
+        ok(!Cfg.profileOff() && !Cfg.antiDetectEnabled(), "未登记应用不跳过、不装 ⑨ 层");
+        ok(Cfg.safeMode(), "hide 档隐式包含 safe（关掉安全模式也不闪退）");
 
         System.out.println("\n" + checks + " checks passed.  ADPURGE v2 SMOKE OK");
     }

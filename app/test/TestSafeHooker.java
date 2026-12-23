@@ -52,9 +52,8 @@ public class TestSafeHooker {
         HookKit kit = new HookKit(null);
         XposedInterface.Hooker safe = (XposedInterface.Hooker) c.newInstance(m, h, kit);
         FakeChain fc = new FakeChain(original);
-        Object r = safe.intercept(fc);
         lastChain = fc;
-        return r;
+        return safe.intercept(fc);
     }
     static FakeChain lastChain;
 
@@ -102,6 +101,13 @@ public class TestSafeHooker {
         Object pr = drive(bool, proceedTwice, Boolean.TRUE);
         ok(Boolean.FALSE.equals(pr) && lastChain.proceedCalls == 1,
                 "hooker 已 proceed 后返回 BLOCK：不重复调用原方法");
+
+        boolean cnf = false;
+        try { drive(strM, chain -> HookKit.THROW_CNF, "orig"); }
+        catch (ClassNotFoundException e) { cnf = true; }
+        catch (Throwable t) { /* 其它异常视为失败 */ }
+        ok(cnf && lastChain.proceedCalls == 0,
+                "THROW_CNF 抛 ClassNotFoundException 且不回退原方法（隐藏框架类）");
 
         System.out.println("\n" + checks + " checks passed.  SAFE HOOKER OK");
     }

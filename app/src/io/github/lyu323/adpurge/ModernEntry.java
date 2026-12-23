@@ -76,9 +76,11 @@ public class ModernEntry extends XposedModule {
         // 高风险层内部会按 safeMode 自行降级
         layer("data", () -> FeedBlocker.install(k, cl));
         layer("inapp", () -> InAppBlocker.install(k, cl));
+        // ⑨ 反检测：只对 hide 档（或用户显式开"对所有应用"）启用，避免高频 hook 拖慢全局
+        layer("antidetect", () -> AntiDetect.install(k, cl, pkg));
 
         AdLog.i("install done pkg=" + pkg + " hooks=" + k.hooks() + " guarded=" + k.guards() +
-                " rules=" + Rules.VERSION + " " + Matcher.stats());
+                " antidetect=" + Cfg.antiDetectEnabled() + " rules=" + Rules.VERSION + " " + Matcher.stats());
     }
 
     private interface Layer { int run(); }

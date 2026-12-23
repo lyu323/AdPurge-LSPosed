@@ -1,15 +1,58 @@
 # 净广 AdPurge · 通用 LSPosed 去广告模块（Modern Xposed API 102）
 
-**v2.2.0**：重点解决「打开应用就闪退」「勾了作用域却没效果」「不够流畅」，并把适配面继续铺开。
+**v2.3.0**：解决「当前版本不安全 请在正规应用市场下载」这类检测页与「一直进不去 App 卡在界面」，并继续适配更多应用。
+
+**v2.2.0**（本版基础上保留）：重点解决「打开应用就闪退」「勾了作用域却没效果」「不够流畅」，并把适配面继续铺开。
 管理器里不再出现 `legacy` 标签和「已废弃且即将移除的功能」黄色警告。
 
-- 包名：`io.github.lyu323.adpurge`，versionCode 2200
+- 包名：`io.github.lyu323.adpurge`，versionCode 2300
 - 框架：LSPosed 2.x / Vector 等支持 **libxposed API 101+** 的框架（`minApiVersion=101` / `targetApiVersion=102`）
 - 系统：Android 7.0+（minSdk 24）
-- 下载：[Release v2.2.0](https://github.com/lyu323/AdPurge-LSPosed/releases/tag/v2.2.0) ·
-  [直接下载 APK](https://github.com/lyu323/AdPurge-LSPosed/releases/download/v2.2.0/AdPurge_v2.2.0.apk) ·
-  仓库内 `dist/AdPurge_v2.2.0_Modern_API102.apk`（v2 签名，约 210 KB）
-- 历史版本：v2.1.0（修未连接框架）、v2.0.0（Modern API 首版）、v1.0.0（legacy 兼容版）
+- 下载：[Release v2.3.0](https://github.com/lyu323/AdPurge-LSPosed/releases/tag/v2.3.0) ·
+  [直接下载 APK](https://github.com/lyu323/AdPurge-LSPosed/releases/download/v2.3.0/AdPurge_v2.3.0.apk) ·
+  仓库内 `dist/AdPurge_v2.3.0_Modern_API102.apk`（v2 签名，约 231 KB）
+- 历史版本：v2.2.0（防闪退）、v2.1.0（修未连接框架）、v2.0.0（Modern API 首版）、v1.0.0（legacy 兼容版）
+
+## v2.3 修了什么（本轮重点）
+
+### 1. 「当前版本不安全 请在正规应用市场下载」
+
+这类全屏页是**应用完整性 / 环境检测拦截页**（同类：Pairip 的 "Get this app from Play"、
+Rikka Apps 的"启动后立刻退出"）。App 检测到注入痕迹后用一个独立 Activity 拦住后续流程，
+于是"一直卡在这个界面、进不去 App"。
+
+新增 **⑨ AntiDetect 反检测 / 环境净化层**，覆盖五类常见检测（参照 XposedHider / AdClose /
+Privacy Space 的公开思路）：
+
+| 检测手法 | ⑨ 层处理 |
+|---|---|
+| 应用列表里有 LSPosed 管理器 / 检测工具 | `getInstalledPackages` / `getInstalledApplications` 结果过滤框架包名 |
+| 自造异常查栈里有没有 Xposed | `Throwable.getStackTrace` 过滤框架痕迹帧 |
+| `Class.forName` / `loadClass` 探测 XposedBridge | 命中框架类名时**受控抛 ClassNotFoundException**（新增 `THROW_CNF` 哨兵） |
+| 探测 `su` / `magisk` / `lspd` 等文件 | `File.exists` 对敏感路径返回 false |
+| 校验安装来源 `getInstallerPackageName` | 返回正规市场包名（18 个市场包名规则） |
+
+再加上**不让检测页启动**：`startActivity` / `startActivityForResult` / `ContextImpl.startActivity`
+命中 28 类安全检测 Activity 时直接不启动；兜底 `onResume` 里**只有非 task root 才 finish**
+（绝不把 launcher 干掉导致 App 退出），task root 只隐藏"当前版本不安全"文案容器并禁用
+"去下载"按钮。20 个安全提示文案判据覆盖截图里的两行字。
+
+### 2. 一直进不去 / 卡在 App 界面
+
+- **代码级根因**：v2.1/v2.2 在 `Application.onCreate` 的**主线程**里做
+  `ContentResolver.call("GetConfig")` 跨进程调用；模块 App 进程没起来或系统繁忙时会阻塞数秒以上，
+  表现就是黑屏/白屏卡启动。v2.3 改为**独立低优先级后台线程**加载配置，主线程零等待。
+- 设置页 `onResume` 不再每次全量重建屏幕（枚举 400 个应用是设置页卡顿主因），只在框架连接状态
+  变化或强制刷新时重建。
+- ⑨ 层默认**只给 hide 档**（119 个已知有完整性/环境检测的 App）安装；需要全覆盖时再手动开
+  「对所有应用启用反检测」，避免 `ClassLoader.loadClass` 等高频 hook 拖慢所有应用。
+- 档位从 `off/safe` 扩到 `off/safe/hide` 共 150 项；**hide 隐式包含 safe**，关掉安全模式也不闪退。
+
+### 3. 继续完善 & 适配更多应用
+
+推荐作用域 406→**410**、应用私有广告位规则 43→**74 个 App**、视图关键字 123→**127**、
+id 关键字 61→**66**、广告 Activity 49→**52**；新增 `security_activities` / `security_texts` /
+`detect_class_keywords` / `detect_path_keywords` / `trace_keywords` / `installer_packages` 六组规则。
 
 ## v2.2 修了什么
 
@@ -54,7 +97,7 @@
 - `ShakeBlocker` 只在进程启动 12 秒窗口内做调用栈分析，之后直接放行，不再拖慢计步/横竖屏。
 - `HookKit` 加 hook 数上限 420，跳过 abstract/native/synthetic 方法。
 
-## 八层拦截
+## 九层拦截
 
 ```
 ModernEntry (XposedModule)
@@ -63,6 +106,7 @@ ModernEntry (XposedModule)
  ├─ HookKit          SafeHooker 类型安全包装 / BLOCK 哨兵 / SafeChain / 有上限的 hookAll
  ├─ Cfg / LocalCfg / FallbackCfg / FrameworkInfo   远端偏好 + 本地兜底 + 框架信息防御
  ├─ Matcher / Rules 纯逻辑判据（有界缓存）+ rules.json 生成的规则常量
+ ├─ ⑨ AntiDetect  安全检测页拦截 / 框架痕迹隐藏 / 栈净化 / 安装来源归一化
  ├─ ① SdkBlocker    183 组 SDK 规则 + boolean 就绪态 false + 广告 Activity finish + 43 个应用私有规则
  ├─ ② ViewBlocker   addView 后折叠 GONE / setVisibility 保持 GONE
  ├─ ③ NetBlocker    WebView / shouldInterceptRequest 空响应 / X5 / OkHttp
@@ -79,17 +123,16 @@ ModernEntry (XposedModule)
 `app/assets/rules.json` 是唯一事实来源，`app/gen_rules.py` 生成 `Rules.java`，
 `app/build_v2.py` 生成 `META-INF/xposed/scope.list`：
 
-| 项目 | v2.0 | v2.1 | v2.2 |
+| 项目 | v2.1 | v2.2 | v2.3 |
 |---|---|---|---|
-| 推荐应用（scope.list） | 154 | 334 | **406** |
-| SDK 规则 | 107 | 164 | **183** |
-| 广告域名 | 161 | 298 | **370** |
-| 视图 / id 关键字 | 64 / 30 | 116 / 53 | **123 / 61** |
-| 广告 Activity / 跳过文案 | 22 / 25 | 37 / 35 | **49 / 50** |
-| 应用私有广告类名 | — | 15 个 App | **43 个 App** |
-| 应用内开关键 / 排除项 | — | 35 / — | **35 / 36** |
-| 开屏按钮 id / 扭一摇文案 / 栈线索 | — | — | **32 / 24 / 30** |
-| 按应用档位 | — | — | **96 项（24 off + 72 safe）** |
+| 推荐应用（scope.list） | 334 | 406 | **410** |
+| SDK 规则 | 164 | 183 | **183** |
+| 广告域名 | 298 | 370 | **370** |
+| 视图 / id 关键字 | 116 / 53 | 123 / 61 | **127 / 66** |
+| 广告 Activity / 跳过文案 | 37 / 35 | 49 / 50 | **52 / 50** |
+| 应用私有广告类名 | 15 App | 43 App | **74 App** |
+| 安全检测页 / 文案 / 类名线索 / 路径线索 | — | — | **28 / 20 / 20 / 22** |
+| 按应用档位 | — | 96 | **150（24 off + 7 safe + 119 hide）** |
 
 `domain_whitelist` 优先于一切广告规则（IMA 播放器、淘宝验证、朋友圈裂图、通用 APM 等）；
 单测专门校验白名单与广告域无自相矛盾。
@@ -97,7 +140,7 @@ ModernEntry (XposedModule)
 ## 安装使用
 
 1. 安装 v2.2 APK（覆盖安装即可）
-2. LSPosed 管理器 → 模块 → 启用「净广 AdPurge」，勾选作用域（推荐列表 406 项）
+2. LSPosed 管理器 → 模块 → 启用「净广 AdPurge」，勾选作用域（推荐列表 410 项）
 3. 打开模块 App，按需关闭某一层、切黑白名单模式；**开关写入即生效，不依赖框架 binder**
 4. **强制停止**目标 App 后重新打开；LSPosed 日志搜 `[AdPurge] install begin` / `install done`
 
@@ -111,7 +154,7 @@ ModernEntry (XposedModule)
 ```bash
 python3 app/gen_rules.py      # rules.json -> Rules.java
 python3 app/build_v2.py       # libxposed stub -> ecj -> aapt2 -> D8 -> v2 签名 -> 强校验
-# 单测：126 项冒烟 + 11 项 SafeHooker 防闪退验证
+# 单测：165 项冒烟 + 12 项 SafeHooker 防闪退验证
 java -cp app/test/classes:app/classes:$TOOLS/android-all.jar:app/libxposed_api_stub.jar \
      io.github.lyu323.adpurge.TestAdPurge
 java -cp app/test/classes:app/classes:$TOOLS/android-all.jar:app/libxposed_api_stub.jar \
@@ -119,8 +162,8 @@ java -cp app/test/classes:app/classes:$TOOLS/android-all.jar:app/libxposed_api_s
 ```
 
 构建期强校验：zip / v2 签名 / 4 字节对齐、Modern 三件套内容、
-`minApiVersion=101`/`targetApiVersion=102`/`staticScope=false`、scope.list 406 行去重、
-**零 legacy 标记**、provider `directBootAware`、19 个自有类在 dex、
+`minApiVersion=101`/`targetApiVersion=102`/`staticScope=false`、scope.list 410 行去重、
+**零 legacy 标记**、provider `directBootAware`、20 个自有类在 dex、
 **libxposed stub 绝不进 dex**、规则文件逐字节一致。
 
 ## 边界与免责
@@ -130,11 +173,14 @@ java -cp app/test/classes:app/classes:$TOOLS/android-all.jar:app/libxposed_api_s
 - 广告由服务端下发、SDK 随时换版本、混淆后类名变化，规则需要自己维护；**不保证拦掉所有广告**
 - 部分加固 App 自带注入防护；自绘广告与聚合 SDK 混用环境下通用启发式效果有限
 - 落地页拦截 / Toast 抑制 / 激进模式 / 统计域名默认关；安全模式默认开
+- ⑨ 反检测仅做 Java 层痕迹处理，不覆盖 native/ART 内存特征检测（看雪已有基于 ClassLoader 链表的完美检测方案）；`getInstallSourceInfo` 等返回自定义对象的接口不伪造
+- 银行 / 支付 / 风控类已列入 off 档，**请勿对这类应用开启「对所有应用启用反检测」**
 - 真机效果需在支持 libxposed API 101+ 的框架上验证；本仓库只做静态构建与纯逻辑单测
 
 ## 致谢
 
-LSPosed / Vector、libxposed API & service、Ads Kill、AdClose、李田所、HeHook、GKD 规则库、
+LSPosed / Vector、libxposed API & service、XposedHider、Privacy Space、SkipParip / pairipfix、
+Rikka Apps、Ads Kill、AdClose、李田所、HeHook、GKD 规则库、
 KugouHook、AdSkip(BiliAdSkip)、ServiceConnectionFix、MinMinGuard / Next、XLR8 Guard、
 Rain、Package、AdGuard Filters、BanAD.list 等开源项目与公开规则清单的维护者。
 代码为独立实现，仅参考上述项目的公开思路与规则条目。
