@@ -1,17 +1,50 @@
 # 净广 AdPurge · 通用 LSPosed 去广告模块（Modern Xposed API 102）
 
-**v2.3.0**：解决「当前版本不安全 请在正规应用市场下载」这类检测页与「一直进不去 App 卡在界面」，并继续适配更多应用。
+**v2.4.0**：全新卡片式主题 UI + 自定义规则 / 预设方案 / 配置导入导出 / 应用搜索，并把适配面继续铺开。
+
+**v2.3.0**（本版基础上保留）：解决「当前版本不安全 请在正规应用市场下载」这类检测页与「一直进不去 App 卡在界面」，并继续适配更多应用。
 
 **v2.2.0**（本版基础上保留）：重点解决「打开应用就闪退」「勾了作用域却没效果」「不够流畅」，并把适配面继续铺开。
 管理器里不再出现 `legacy` 标签和「已废弃且即将移除的功能」黄色警告。
 
-- 包名：`io.github.lyu323.adpurge`，versionCode 2300
+- 包名：`io.github.lyu323.adpurge`，versionCode 2400
 - 框架：LSPosed 2.x / Vector 等支持 **libxposed API 101+** 的框架（`minApiVersion=101` / `targetApiVersion=102`）
 - 系统：Android 7.0+（minSdk 24）
-- 下载：[Release v2.3.0](https://github.com/lyu323/AdPurge-LSPosed/releases/tag/v2.3.0) ·
-  [直接下载 APK](https://github.com/lyu323/AdPurge-LSPosed/releases/download/v2.3.0/AdPurge_v2.3.0.apk) ·
-  仓库内 `dist/AdPurge_v2.3.0_Modern_API102.apk`（v2 签名，约 231 KB）
-- 历史版本：v2.2.0（防闪退）、v2.1.0（修未连接框架）、v2.0.0（Modern API 首版）、v1.0.0（legacy 兼容版）
+- 下载：[Release v2.4.0](https://github.com/lyu323/AdPurge-LSPosed/releases/tag/v2.4.0) ·
+  [直接下载 APK](https://github.com/lyu323/AdPurge-LSPosed/releases/download/v2.4.0/AdPurge_v2.4.0.apk) ·
+  仓库内 `dist/AdPurge_v2.4.0_Modern_API102.apk`（v2 签名，约 275 KB）
+- 历史版本：v2.3.0（反检测/卡界面）、v2.2.0（防闪退）、v2.1.0（修未连接框架）、v2.0.0（Modern API 首版）、v1.0.0（legacy 兼容版）
+
+## v2.4 新增了什么（本轮重点）
+
+### 美化 UI 主题效果
+
+`SettingsActivity` 从老式 `PreferenceActivity` 重写为**纯原生 View 的卡片式界面**
+（不引入 AndroidX / Material 库，保持 275 KB 小体积）：
+
+- **主题模式**：跟随系统 / 浅色 / 深色，即时切换；状态栏、导航栏、图标亮度同步适配
+- **5 种强调色**：青碧（默认）/ 晴蓝 / 暮紫 / 珊瑚 / 青柠，影响徽章、导航胶囊、开关选中态、淡色底
+- **视觉层**：渐变背景、20dp 圆角卡片 + 细描边 + 轻阴影、彩色状态圆点、双列数字网格、
+  底部胶囊导航（状态 / 拦截层 / 应用 / 规则 / 关于）
+- **动效**：分页淡入 + 轻微上移（320ms），可在设置里一键关闭；主题切换即时重建
+- 框架连接变化只刷新内容不重建窗口，输入焦点不丢失；应用列表限制 80 行 + 搜索，避免枚举卡顿
+
+### 其他新功能
+
+| 功能 | 说明 |
+|---|---|
+| **自定义规则** | 6 类可编辑：广告域名 / 开屏跳过文案 / 跳过按钮 id / 广告 View 类名关键字 / 资源 id 关键字 / 安全提示页文案。经 `GetConfig` / Remote Preferences 下发 Hook 进程，`Matcher.setCustom` 注入并让判定缓存失效 |
+| **预设方案** | 保守 / 均衡 / 激进，一键切换 16 个层开关；激进模式才启用 landing/toast/tracking/反检测全覆盖 |
+| **配置导入导出** | `AdPurgeCfg/1` 纯文本经剪贴板导出/导入，键名白名单校验、500 项上限 |
+| **应用搜索与档位筛选** | 按名称/包名搜索，all / hide / safe / off / auto 筛选，行内黑白名单开关 + 档位标签 |
+| **规则检索** | 585 个推荐应用可按包名搜索，点击复制 |
+| **一键诊断 / 生效模式** | 状态页快捷操作集中入口 |
+
+### 继续适配更多应用
+
+推荐应用 410→**585**、SDK 规则 183→**206 组**、广告域名 370→**385 条**、
+视图关键字 127→**140**、id 关键字 66→**72**、开屏按钮 id 32→**39**、
+安全检测页 28→**37**、正规市场包名 18→**22**、应用私有广告位规则 74→**121 个 App**。
 
 ## v2.3 修了什么（本轮重点）
 
@@ -123,16 +156,16 @@ ModernEntry (XposedModule)
 `app/assets/rules.json` 是唯一事实来源，`app/gen_rules.py` 生成 `Rules.java`，
 `app/build_v2.py` 生成 `META-INF/xposed/scope.list`：
 
-| 项目 | v2.1 | v2.2 | v2.3 |
+| 项目 | v2.2 | v2.3 | v2.4 |
 |---|---|---|---|
-| 推荐应用（scope.list） | 334 | 406 | **410** |
-| SDK 规则 | 164 | 183 | **183** |
-| 广告域名 | 298 | 370 | **370** |
-| 视图 / id 关键字 | 116 / 53 | 123 / 61 | **127 / 66** |
-| 广告 Activity / 跳过文案 | 37 / 35 | 49 / 50 | **52 / 50** |
-| 应用私有广告类名 | 15 App | 43 App | **74 App** |
-| 安全检测页 / 文案 / 类名线索 / 路径线索 | — | — | **28 / 20 / 20 / 22** |
-| 按应用档位 | — | 96 | **150（24 off + 7 safe + 119 hide）** |
+| 推荐应用（scope.list） | 406 | 410 | **585** |
+| SDK 规则 | 183 | 183 | **206** |
+| 广告域名 | 370 | 370 | **385** |
+| 视图 / id 关键字 | 123 / 61 | 127 / 66 | **140 / 72** |
+| 开屏按钮 id / 跳过文案 | 32 / 50 | 39 / 57 | **39 / 57** |
+| 应用私有广告类名 | 43 App | 74 App | **121 App** |
+| 安全检测页 / 正规市场包名 | — | 28 / 18 | **37 / 22** |
+| 按应用档位 | 96 | 150 | **150（24 off + 7 safe + 119 hide）** |
 
 `domain_whitelist` 优先于一切广告规则（IMA 播放器、淘宝验证、朋友圈裂图、通用 APM 等）；
 单测专门校验白名单与广告域无自相矛盾。
@@ -140,8 +173,8 @@ ModernEntry (XposedModule)
 ## 安装使用
 
 1. 安装 v2.2 APK（覆盖安装即可）
-2. LSPosed 管理器 → 模块 → 启用「净广 AdPurge」，勾选作用域（推荐列表 410 项）
-3. 打开模块 App，按需关闭某一层、切黑白名单模式；**开关写入即生效，不依赖框架 binder**
+2. LSPosed 管理器 → 模块 → 启用「净广 AdPurge」，勾选作用域（推荐列表 585 项）
+3. 打开模块 App，在卡片式界面选主题/强调色、按需关闭某一层、编辑自定义规则或选预设方案；**开关写入即生效，不依赖框架 binder**
 4. **强制停止**目标 App 后重新打开；LSPosed 日志搜 `[AdPurge] install begin` / `install done`
 
 状态页若显示"框架服务未连接"，按提示强制停止模块 App 再打开 / 重启手机；
@@ -154,16 +187,18 @@ ModernEntry (XposedModule)
 ```bash
 python3 app/gen_rules.py      # rules.json -> Rules.java
 python3 app/build_v2.py       # libxposed stub -> ecj -> aapt2 -> D8 -> v2 签名 -> 强校验
-# 单测：165 项冒烟 + 12 项 SafeHooker 防闪退验证
+# 单测：192 项冒烟 + 12 项防闪退 + 13 项主题配色
 java -cp app/test/classes:app/classes:$TOOLS/android-all.jar:app/libxposed_api_stub.jar \
      io.github.lyu323.adpurge.TestAdPurge
 java -cp app/test/classes:app/classes:$TOOLS/android-all.jar:app/libxposed_api_stub.jar \
      io.github.lyu323.adpurge.TestSafeHooker
+java -cp app/test/classes:app/classes:$TOOLS/android-all.jar:app/libxposed_api_stub.jar \
+     io.github.lyu323.adpurge.TestUi
 ```
 
 构建期强校验：zip / v2 签名 / 4 字节对齐、Modern 三件套内容、
-`minApiVersion=101`/`targetApiVersion=102`/`staticScope=false`、scope.list 410 行去重、
-**零 legacy 标记**、provider `directBootAware`、20 个自有类在 dex、
+`minApiVersion=101`/`targetApiVersion=102`/`staticScope=false`、scope.list 585 行去重、
+**零 legacy 标记**、provider `directBootAware`、21 个自有类在 dex、
 **libxposed stub 绝不进 dex**、规则文件逐字节一致。
 
 ## 边界与免责
@@ -173,6 +208,8 @@ java -cp app/test/classes:app/classes:$TOOLS/android-all.jar:app/libxposed_api_s
 - 广告由服务端下发、SDK 随时换版本、混淆后类名变化，规则需要自己维护；**不保证拦掉所有广告**
 - 部分加固 App 自带注入防护；自绘广告与聚合 SDK 混用环境下通用启发式效果有限
 - 落地页拦截 / Toast 抑制 / 激进模式 / 统计域名默认关；安全模式默认开
+- 自定义规则保存后需**强制停止目标 App** 才会在新进程生效（配置经通道下发，非热重载）
+- UI 主题/强调色/动效只影响模块自己的界面，不改变 Hook 侧行为
 - ⑨ 反检测仅做 Java 层痕迹处理，不覆盖 native/ART 内存特征检测（看雪已有基于 ClassLoader 链表的完美检测方案）；`getInstallSourceInfo` 等返回自定义对象的接口不伪造
 - 银行 / 支付 / 风控类已列入 off 档，**请勿对这类应用开启「对所有应用启用反检测」**
 - 真机效果需在支持 libxposed API 101+ 的框架上验证；本仓库只做静态构建与纯逻辑单测

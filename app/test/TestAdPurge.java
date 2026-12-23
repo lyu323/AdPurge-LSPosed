@@ -18,8 +18,8 @@ public class TestAdPurge {
     static class NormalItem { String title; long id; }
 
     public static void main(String[] a) throws Exception {
-        final String APK = "/data/workspace/adpurge_repo/dist/AdPurge_v2.3.0_Modern_API102.apk";
-        System.out.println("=== AdPurge v2.3.0 (Modern API 102) 冒烟测试 ===\n");
+        final String APK = "/data/workspace/adpurge_repo/dist/AdPurge_v2.4.0_Modern_API102.apk";
+        System.out.println("=== AdPurge v2.4.0 (Modern API 102) 冒烟测试 ===\n");
 
         System.out.println("-- 域名层 --");
         ok(Matcher.hostOf("https://api-access.pangolin-sdk-toutiao.com/api?x=1")
@@ -112,10 +112,10 @@ public class TestAdPurge {
         ok(Matcher.installerFor("com.tencent.mm").contains("."), "安装来源返回合法市场包名");
 
         System.out.println("-- 规则库自洽 --");
-        ok(Rules.FORMAT == 5 && "2.3.0".equals(Rules.VERSION), "规则格式 v5");
-        ok(Rules.sdkCount() >= 180, "SDK 规则 >= 180 组（实际 " + Rules.sdkCount() + "）");
-        ok(Rules.domainCount() >= 360, "广告域名 >= 360 条（实际 " + Rules.domainCount() + "）");
-        ok(Rules.scopeCount() >= 410, "推荐应用 >= 410 个（实际 " + Rules.scopeCount() + "）");
+        ok(Rules.FORMAT == 6 && "2.4.0".equals(Rules.VERSION), "规则格式 v6");
+        ok(Rules.sdkCount() >= 200, "SDK 规则 >= 200 组（实际 " + Rules.sdkCount() + "）");
+        ok(Rules.domainCount() >= 380, "广告域名 >= 380 条（实际 " + Rules.domainCount() + "）");
+        ok(Rules.scopeCount() >= 580, "推荐应用 >= 580 个（实际 " + Rules.scopeCount() + "）");
         ok(Rules.SDK_PREFIXES.length >= 45 && Rules.VIEW_KEYWORDS.length >= 110, "前缀/视图关键字规模");
         ok(Rules.PRIVACY_KEYS.length >= 30, "应用内广告开关键 >= 30（实际 " + Rules.PRIVACY_KEYS.length + "）");
         ok(Rules.APP_RULES.length >= 15, "按应用定制规则 >= 15 个（实际 " + Rules.APP_RULES.length + "）");
@@ -133,6 +133,11 @@ public class TestAdPurge {
         ok(Rules.TRACE_KEYWORDS.length >= 8, "栈痕迹关键字 >= 8");
         ok(Rules.INSTALLER_PACKAGES.length >= 15, "正规市场包名 >= 15");
         ok(Rules.profileCount() >= 140, "应用档位 >= 140（实际 " + Rules.profileCount() + "）");
+        ok(Rules.SCOPE_PACKAGES.length >= 580, "推荐应用 >= 580（实际 " + Rules.SCOPE_PACKAGES.length + "）");
+        ok(Rules.APP_RULES.length >= 110, "应用私有规则 >= 110 个 App（实际 " + Rules.APP_RULES.length + "）");
+        ok(Rules.SECURITY_ACTIVITIES.length >= 35, "安全检测页 >= 35");
+        ok(Rules.INSTALLER_PACKAGES.length >= 20, "正规市场包名 >= 20");
+        ok(Rules.SPLASH_IDS.length >= 38, "开屏按钮 id >= 38");
         ok(Rules.securityActivityCount() == Rules.SECURITY_ACTIVITIES.length &&
                 Rules.detectClassCount() == Rules.DETECT_CLASS_KEYWORDS.length &&
                 Rules.installerCount() == Rules.INSTALLER_PACKAGES.length, "计数方法一致");
@@ -164,7 +169,7 @@ public class TestAdPurge {
         ok(prop.contains("staticScope=false") && prop.contains("exceptionMode=protective"), "module.prop 可扩作用域/保护模式");
         List<String> scope = Arrays.asList(new String(read(z, "META-INF/xposed/scope.list"), "UTF-8")
                 .trim().split("\\r?\\n"));
-        ok(scope.size() >= 410 && scope.size() == new HashSet<String>(scope).size(),
+        ok(scope.size() >= 580 && scope.size() == new HashSet<String>(scope).size(),
                 "scope.list " + scope.size() + " 个且不重复");
         ok(scope.contains("io.github.lyu323.adpurge") && scope.contains("com.tencent.mm") &&
                 scope.contains("com.ss.android.ugc.aweme"), "scope.list 含模块自身与常见应用");
@@ -183,13 +188,13 @@ public class TestAdPurge {
         ok(rulesText.contains("privacy_keys") && rulesText.contains("app_rules") &&
                 rulesText.contains("splash_ids") && rulesText.contains("app_profiles") &&
                 rulesText.contains("security_activities") && rulesText.contains("detect_class_keywords") &&
-                rulesText.contains("\"version\": \"2.3.0\""), "规则含反检测字段 / 开屏 id / 应用档位");
+                rulesText.contains("\"version\": \"2.4.0\""), "规则含反检测字段 / 开屏 id / 应用档位");
         byte[] dex = read(z, "classes.dex");
         String dexText = new String(dex, "ISO-8859-1");
         ok(dexText.contains("Lio/github/lyu323/adpurge/ModernEntry;"), "dex 含 ModernEntry");
         ok(!dexText.contains("Lde/robv/android/xposed/XposedBridge;") ||
                 !dexText.contains("Lio/github/lyu323/adpurge/MainHook;"), "dex 不含 legacy 入口类");
-        for (String c : new String[]{"InAppBlocker", "FallbackCfg", "LocalCfg", "FrameworkInfo", "AntiDetect", "ModernEntry"})
+        for (String c : new String[]{"InAppBlocker", "FallbackCfg", "LocalCfg", "FrameworkInfo", "AntiDetect", "Ui", "ModernEntry"})
             ok(dexText.contains("Lio/github/lyu323/adpurge/" + c + ";"), "dex 含 " + c);
         ok(z.getEntry("resources.arsc") != null, "resources.arsc 存在");
         for (String s : new String[]{"install begin pkg=", "install done pkg=", "[AdPurge] ",
@@ -197,6 +202,7 @@ public class TestAdPurge {
                 "enable_inapp", "enable_data", "enable_privacy", "app-specific ",
                 "safe_mode", "SafeHooker", "guard ", "tt_splash_skip_btn", "com.luna.music",
                 "enable_antidetect", "antidetect_all", "antidetect ", "THROW_CNF",
+                "ui_theme", "ui_accent", "ui_anim", "custom_domains", "AdPurgeCfg/1", "preset",
                 "XposedProvider: binder received",
                 "com.bytedance.sdk.openadsdk.TTAdSdk", "api-access.pangolin-sdk-toutiao.com"})
             ok(dexText.contains(s), "dex 字符串 " + s);
@@ -213,7 +219,7 @@ public class TestAdPurge {
         ok(Cfg.safeMode(), "安全模式默认开");
         Cfg.setProfile("com.example.unknown");
         ok(!Cfg.profileOff(), "未登记应用不跳过");
-        ok(Matcher.stats().contains("410"), "统计文本含推荐应用数");
+        ok(Matcher.stats().contains("585"), "统计文本含推荐应用数");
         System.out.println("-- v2.3 反检测档位 --");
         ok(Cfg.profileOf("com.tencent.mm").equals("hide"), "微信为 hide 档（启用 ⑨ 反检测）");
         ok(Cfg.profileOf("com.luna.music").equals("hide"), "汽水音乐为 hide 档");
@@ -224,6 +230,33 @@ public class TestAdPurge {
         Cfg.setProfile("com.example.unknown");
         ok(!Cfg.profileOff() && !Cfg.antiDetectEnabled(), "未登记应用不跳过、不装 ⑨ 层");
         ok(Cfg.safeMode(), "hide 档隐式包含 safe（关掉安全模式也不闪退）");
+        System.out.println("-- v2.4 自定义规则下发 --");
+        Map<String, Set<String>> custom = new HashMap<>();
+        custom.put("custom_domains", Matcher.parseCustom("ad.my-test.com\nfoo.example,bar.ads"));
+        custom.put("custom_skip_texts", Matcher.parseCustom("点此跳过"));
+        custom.put("custom_splash_ids", Matcher.parseCustom("my_skip_btn"));
+        custom.put("custom_view_keywords", Matcher.parseCustom("mycustomadpanel"));
+        custom.put("custom_id_keywords", Matcher.parseCustom("my_ad_slot"));
+        custom.put("custom_security_texts", Matcher.parseCustom("此版本不可信"));
+        Matcher.setCustom(custom);
+        ok(Matcher.customVersion() > 0, "自定义规则版本递增（缓存整体失效）");
+        ok(Matcher.customCount() == 8, "自定义规则计数 8 条（含多分隔符解析）");
+        ok(Matcher.customDomainCount() == 3, "自定义域名 3 条");
+        ok(Matcher.isAdUrl("https://sub.ad.my-test.com/x", false), "自定义域名后缀命中");
+        ok(Matcher.isAdUrl("https://x.foo.example/y", false), "逗号分隔的自定义域名命中");
+        ok(Matcher.isSkipText("点此跳过 5"), "自定义跳过文案命中");
+        ok(Matcher.isSplashId("my_skip_btn"), "自定义跳过按钮 id 命中");
+        ok(Matcher.isAdViewClass("com.x.MyCustomAdPanel"), "自定义视图类名关键字命中");
+        ok(Matcher.isAdIdName("my_ad_slot"), "自定义资源 id 关键字命中");
+        ok(Matcher.isSecurityText("此版本不可信"), "自定义安全提示文案命中");
+        ok(!Matcher.isAdUrl("https://api.github.com/repos", false), "自定义规则不影响正常域");
+        ok(Cfg.CUSTOM_KEYS.length == 6, "配置通道下发 6 个自定义规则键");
+        Matcher.setCustom(new HashMap<String, Set<String>>());
+        ok(!Matcher.isAdUrl("https://sub.ad.my-test.com/x", false), "清空自定义规则后缓存正确失效");
+        ok(Matcher.customCount() == 0, "清空后计数归零");
+        System.out.println("-- v2.4 主题 / 预设 --");
+        ok(Cfg.K_THEME.equals("ui_theme") && Cfg.K_ACCENT.equals("ui_accent") &&
+                Cfg.K_ANIM.equals("ui_anim") && Cfg.K_PRESET.equals("preset"), "主题/预设配置键齐备");
 
         System.out.println("\n" + checks + " checks passed.  ADPURGE v2 SMOKE OK");
     }

@@ -40,6 +40,15 @@ public final class Cfg {
     // v2.3：⑨ 反检测层
     public static final String K_ANTIDETECT = "enable_antidetect";   // 反检测总开关（默认开）
     public static final String K_ANTIDETECT_ALL = "antidetect_all";  // 对所有应用启用（默认关，避免高频 hook）
+    // v2.4：UI 主题 / 预设 / 自定义规则（前三项仅模块 App 读取，后六项经配置通道下发到 Hook 进程）
+    public static final String K_THEME = "ui_theme";
+    public static final String K_ACCENT = "ui_accent";
+    public static final String K_ANIM = "ui_anim";
+    public static final String K_PRESET = "preset";
+    public static final String[] CUSTOM_KEYS = {
+            "custom_domains", "custom_skip_texts", "custom_splash_ids",
+            "custom_view_keywords", "custom_id_keywords", "custom_security_texts"
+    };
 
     private static SharedPreferences prefs;
     private static volatile Map<String, Object> fallback;
@@ -53,12 +62,27 @@ public final class Cfg {
     public static void init(XposedModule m) {
         try { prefs = m.getRemotePreferences(GROUP); }
         catch (Throwable t) { prefs = null; }
+        applyCustom();
         warnOnce();
     }
 
     public static void setFallback(Map<String, Object> m) {
         fallback = m;
-        AdLog.i("配置兜底通道就绪，" + (m == null ? 0 : m.size()) + " 项");
+        applyCustom();
+        AdLog.i("配置兜底通道就绪，" + (m == null ? 0 : m.size()) + " 项，自定义规则 " +
+                Matcher.customCount() + " 条");
+    }
+
+    /** v2.4：把 UI 里编辑的自定义规则推给纯逻辑匹配层（缓存随之失效）。 */
+    public static void applyCustom() {
+        try {
+            Map<String, java.util.Set<String>> m = new java.util.HashMap<>();
+            for (String k : CUSTOM_KEYS) {
+                Object v = remote(k);
+                if (v instanceof String) m.put(k, Matcher.parseCustom((String) v));
+            }
+            Matcher.setCustom(m);
+        } catch (Throwable ignored) {}
     }
 
     private static Object remote(String key) {

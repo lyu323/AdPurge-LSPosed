@@ -1,8 +1,11 @@
 package io.github.lyu323.adpurge;
 
 import java.lang.reflect.Field;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -14,16 +17,61 @@ public final class Matcher {
     private static final int CACHE_MAX = 4096;
     private static final Map<String, Boolean> CACHE = new ConcurrentHashMap<>();
 
+    /** v2.4 自定义规则：UI 里可编辑，经 GetConfig / Remote Preferences 下发到 Hook 进程。 */
+    private static volatile int customVersion;
+    private static volatile Set<String> customDomains = Collections.emptySet();
+    private static volatile Set<String> customSkipTexts = Collections.emptySet();
+    private static volatile Set<String> customSplashIds = Collections.emptySet();
+    private static volatile Set<String> customViewKeywords = Collections.emptySet();
+    private static volatile Set<String> customIdKeywords = Collections.emptySet();
+    private static volatile Set<String> customSecurityTexts = Collections.emptySet();
+
     private Matcher() {}
 
     private static boolean cached(String key, java.util.function.Predicate<String> fn, String v) {
         if (v == null) return false;
-        Boolean b = CACHE.get(key);
+        String k = customVersion + key;
+        Boolean b = CACHE.get(k);
         if (b != null) return b;
         boolean r = fn.test(v);
-        if (CACHE.size() < CACHE_MAX) CACHE.put(key, r);
+        if (CACHE.size() < CACHE_MAX) CACHE.put(k, r);
         return r;
     }
+
+    /** 换行 / 逗号 / 分号分隔；小写归一、去空、限长，避免用户误贴大段文本。 */
+    public static Set<String> parseCustom(String raw) {
+        Set<String> out = new HashSet<>();
+        if (raw == null) return out;
+        for (String s : raw.split("[\\n,;，；]+")) {
+            String t = s.trim().toLowerCase(Locale.US);
+            if (!t.isEmpty() && t.length() <= 120) out.add(t);
+        }
+        return out;
+    }
+
+    /** Cfg 在配置到达时调用；递增版本使判定缓存整体失效。 */
+    public static void setCustom(Map<String, Set<String>> m) {
+        customDomains = set(m, "custom_domains");
+        customSkipTexts = set(m, "custom_skip_texts");
+        customSplashIds = set(m, "custom_splash_ids");
+        customViewKeywords = set(m, "custom_view_keywords");
+        customIdKeywords = set(m, "custom_id_keywords");
+        customSecurityTexts = set(m, "custom_security_texts");
+        customVersion++;
+        CACHE.clear();
+    }
+
+    private static Set<String> set(Map<String, Set<String>> m, String k) {
+        Set<String> s = m == null ? null : m.get(k);
+        return s == null ? Collections.<String>emptySet() : Collections.unmodifiableSet(new HashSet<String>(s));
+    }
+
+    public static int customVersion() { return customVersion; }
+    public static int customCount() {
+        return customDomains.size() + customSkipTexts.size() + customSplashIds.size() +
+                customViewKeywords.size() + customIdKeywords.size() + customSecurityTexts.size();
+    }
+    public static int customDomainCount() { return customDomains.size(); }
 
     public static void clearCache() { CACHE.clear(); }
     public static int cacheSize() { return CACHE.size(); }
@@ -60,6 +108,7 @@ public final class Matcher {
         for (String d : Rules.AD_DOMAINS) if (suffix(host, d)) return true;
         for (String k : Rules.AD_DOMAIN_KEYWORDS) if (host.contains(k)) return true;
         if (blockTracking) for (String d : Rules.TRACKING_DOMAINS) if (suffix(host, d)) return true;
+        for (String d : customDomains) if (suffix(host, d) || host.contains(d)) return true;
         return false;
     }
 
@@ -77,6 +126,7 @@ public final class Matcher {
         String s = className.toLowerCase(Locale.US);
         for (String w : Rules.VIEW_WHITELIST) if (s.contains(w.toLowerCase(Locale.US))) return false;
         for (String k : Rules.VIEW_KEYWORDS) if (s.contains(k.toLowerCase(Locale.US))) return true;
+        for (String k : customViewKeywords) if (s.contains(k)) return true;
         return false;
     }
 
@@ -88,6 +138,7 @@ public final class Matcher {
         if (idName == null || idName.isEmpty()) return false;
         String s = idName.toLowerCase(Locale.US);
         for (String k : Rules.ID_KEYWORDS) if (s.contains(k)) return true;
+        for (String k : customIdKeywords) if (s.contains(k)) return true;
         return s.startsWith("ad_") || s.startsWith("ads_") ||
                 s.endsWith("_ad") || s.endsWith("_ads");
     }
@@ -103,7 +154,9 @@ public final class Matcher {
         if (s.isEmpty() || s.length() > 20) return false;
         if (isBasicServiceText(s)) return false;
         for (String k : Rules.SKIP_TEXTS) if (s.contains(k.trim()) || k.trim().contains(s)) return true;
-        String l = s.toLowerCase(Locale.US).replace(" ", "");
+        String low = s.toLowerCase(Locale.US);
+        for (String k : customSkipTexts) if (low.contains(k)) return true;
+        String l = low.replace(" ", "");
         if (l.startsWith("跳过") || l.startsWith("skip") || l.startsWith("关闭广告")) {
             // 跳过 / 跳过 5 / 跳过广告 5 / Skip Ad 5 / 跳过|5
             if (l.length() <= 12) {
@@ -127,6 +180,7 @@ public final class Matcher {
             if (x == null) return false;
             String s = x.toLowerCase(Locale.US);
             for (String k : Rules.SPLASH_IDS) if (s.contains(k.toLowerCase(Locale.US))) return true;
+            for (String k : customSplashIds) if (s.contains(k)) return true;
             return false;
         }, id);
     }
@@ -249,6 +303,8 @@ public final class Matcher {
         String s = t.toString();
         if (s.isEmpty() || s.length() > 120) return false;
         for (String k : Rules.SECURITY_TEXTS) if (s.contains(k)) return true;
+        String l = s.toLowerCase(Locale.US);
+        for (String k : customSecurityTexts) if (l.contains(k)) return true;
         return false;
     }
 

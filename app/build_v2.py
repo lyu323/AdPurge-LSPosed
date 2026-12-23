@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""构建 AdPurge v2.3.0（Modern Xposed API 102）：
+"""构建 AdPurge v2.4.0（Modern Xposed API 102）：
 规则生成 → libxposed stub → ecj → D8 → aapt2 → v2 签名 → 强校验。
 
 关键：产物不含任何 legacy 标记（assets/xposed_init 与 4 个 xposed* meta-data 全部移除），
@@ -15,7 +15,7 @@ from axml_inject import Axml, find_subtree
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TOOLS = '/data/workspace/neo8/tools'
-OUT = os.path.join(os.path.dirname(ROOT), 'dist', 'AdPurge_v2.3.0_Modern_API102.apk')
+OUT = os.path.join(os.path.dirname(ROOT), 'dist', 'AdPurge_v2.4.0_Modern_API102.apk')
 PKG = 'io.github.lyu323.adpurge'
 ENTRY = PKG + '.ModernEntry'
 LINKRES = os.path.join(ROOT, 'link', 'res')
@@ -87,15 +87,23 @@ def prepare_res():
     os.makedirs(v, exist_ok=True)
     open(os.path.join(v, 'colors.xml'), 'w', encoding='utf-8').write(
         '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
-        '  <color name="ic_launcher_background">#FF101634</color>\n</resources>\n')
+        '  <color name="ic_launcher_background">#FF101634</color>\n''  <color name="app_accent">#FF28C7A8</color>\n</resources>\n')
     open(os.path.join(v, 'strings.xml'), 'w', encoding='utf-8').write(
         '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
         '  <string name="app_name">净广 AdPurge</string>\n'
         '  <string name="module_description">通用去广告模块（Modern Xposed API 102）：'
-        '七层拦截 + 107 组 SDK 规则 + 370 条广告域名 + 410 个推荐应用，'
-        '规则随包开源，远程偏好逐层可关</string>\n'
+        '九层拦截 + 206 组 SDK 规则 + 385 条广告域名 + 585 个推荐应用，'
+        '规则随包开源，卡片式主题 UI，远程偏好逐层可关</string>\n'
         '</resources>\n')
-    print('resources generated (5 densities + adaptive + android:description)')
+    open(os.path.join(v, 'styles.xml'), 'w', encoding='utf-8').write(
+        '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+        '  <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">\n'
+        '    <item name="android:windowNoTitle">true</item>\n'
+        '    <item name="android:windowBackground">@color/ic_launcher_background</item>\n'
+        '    <item name="android:statusBarColor">@color/ic_launcher_background</item>\n'
+        '    <item name="android:colorAccent">@color/app_accent</item>\n'
+        '  </style>\n</resources>\n')
+    print('resources generated (5 densities + adaptive + theme + android:description)')
 
 
 def write_manifest():
@@ -103,8 +111,8 @@ def write_manifest():
     open(MANIFEST, 'w', encoding='utf-8').write('''<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.lyu323.adpurge"
-    android:versionCode="2300"
-    android:versionName="2.3.0">
+    android:versionCode="2400"
+    android:versionName="2.4.0">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
@@ -117,7 +125,7 @@ def write_manifest():
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
-        android:theme="@android:style/Theme.Material.Light">
+        android:theme="@style/AppTheme">
 
         <provider
             android:name="io.github.libxposed.service.XposedProvider"
@@ -261,7 +269,7 @@ def sign_and_verify(dex, meta, nscope):
         if x['sname'] == 'manifest':
             for at in x['attrs']:
                 if a.s(at['name']) == 'package': pkg = a.s(at['raw'])
-                if a.s(at['name']) == 'versionCode': assert at['data'] == 2300
+                if a.s(at['name']) == 'versionCode': assert at['data'] == 2400
         if x['sname'] == 'application':
             for at in x['attrs']:
                 if a.s(at['name']) == 'description': desc = True
@@ -296,18 +304,19 @@ def sign_and_verify(dex, meta, nscope):
     for name in ('ModernEntry', 'Cfg', 'AdLog', 'Matcher', 'Rules', 'HookKit',
                  'SdkBlocker', 'ViewBlocker', 'NetBlocker', 'SplashHelper',
                  'ShakeBlocker', 'DialogBlocker', 'FeedBlocker', 'InAppBlocker',
-                 'FallbackCfg', 'LocalCfg', 'FrameworkInfo', 'AntiDetect', 'SettingsActivity', 'App'):
+                 'FallbackCfg', 'LocalCfg', 'FrameworkInfo', 'AntiDetect', 'Ui', 'SettingsActivity', 'App'):
         assert ('Lio/github/lyu323/adpurge/%s;' % name) in cls, name
     for k in (b'install begin pkg=', b'install done pkg=', b'[AdPurge] ',
               b'getRemotePreferences', b'updateRemotePreferences', b'config',
               b'GetConfig', b'enable_inapp', b'enable_data', b'enable_privacy',
               b'safe_mode', b'SafeHooker', b'guard ', b'tt_splash_skip_btn', b'com.luna.music',
               b'enable_antidetect', b'antidetect_all', b'antidetect ', b'THROW_CNF',
+              b'ui_theme', b'ui_accent', b'ui_anim', b'custom_domains', b'AdPurgeCfg/1', b'preset',
               b'app-specific ', b'XposedProvider: binder received',
               b'api-access.pangolin-sdk-toutiao.com',
               b'com.bytedance.sdk.openadsdk.TTAdSdk', b'META-INF/xposed'):
         assert k in dex, k
-    print('feature strings / all 20 own classes: present  ✔')
+    print('feature strings / all 21 own classes: present  ✔')
     print('\nALL CHECKS OK')
 
 
