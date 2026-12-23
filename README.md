@@ -8,7 +8,7 @@
 - 版本：1.0.0（versionCode 1000）
 - 框架：LSPosed（API 93+ 推荐，兼容传统 Xposed API 82 运行时）/ Vector / EdXposed
 - 系统：Android 7.0+（minSdk 24，targetSdk 34）
-- 下载：`dist/AdPurge_v1.0.0_LSPosed模块.apk`（v2 签名，约 85 KB）
+- 下载：[Release v1.0.0](https://github.com/lyu323/AdPurge-LSPosed/releases/download/v1.0.0/AdPurge_v1.0.0.apk) · [Releases 页](https://github.com/lyu323/AdPurge-LSPosed/releases) · 仓库内 `dist/AdPurge_v1.0.0_LSPosed模块.apk`（v2 签名，84,777 B）
 
 ## 为什么要自己做一个
 
