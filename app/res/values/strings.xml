@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">净广 AdPurge</string>
+  <string name="xposed_desc">通用 LSPosed 去广告模块：广告 SDK 入口 / 广告视图 / 广告域名 / 开屏跳过 / 摇一摇五层拦截，按应用黑白名单生效，规则开源可维护</string>
+</resources>

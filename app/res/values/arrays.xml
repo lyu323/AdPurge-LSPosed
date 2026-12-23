@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string-array name="xposedscope" translatable="false">
+    <item>io.github.lyu323.adpurge</item>
+    <item>com.tencent.mm</item>
+    <item>com.tencent.mobileqq</item>
+    <item>com.ss.android.ugc.aweme</item>
+    <item>com.smile.gifmaker</item>
+    <item>com.kuaishou.nebula</item>
+    <item>tv.danmaku.bili</item>
+    <item>com.zhihu.android</item>
+    <item>com.sina.weibo</item>
+    <item>com.coolapk.market</item>
+    <item>com.netease.cloudmusic</item>
+    <item>com.tencent.qqlive</item>
+    <item>com.qiyi.video</item>
+    <item>com.youku.phone</item>
+    <item>com.xingin.xhs</item>
+    <item>com.baidu.searchbox</item>
+    <item>com.autonavi.minimap</item>
+    <item>cn.wps.moffice_eng</item>
+    <item>com.sohu.inputmethod.sogou</item>
+    <item>com.netease.newsreader.activity</item>
+    <item>com.tencent.news</item>
+    <item>com.ximalaya.ting.android</item>
+    <item>com.douban.frodo</item>
+    <item>com.hupu.games</item>
+    <item>com.taptap</item>
+    <item>com.jingdong.app.mall</item>
+    <item>com.taobao.taobao</item>
+    <item>com.eg.android.AlipayGphone</item>
+    <item>com.baidu.BaiduMap</item>
+    <item>com.tencent.qqmusic</item>
+    <item>com.mt.mtxx.mtxx</item>
+    <item>com.ss.android.article.news</item>
+    <item>com.netease.news</item>
+    <item>com.qihoo.smart</item>
+    <item>com.cqcsy.ifvod</item>
+    <item>cn.wenyu.bodian</item>
+  </string-array>
+</resources>
